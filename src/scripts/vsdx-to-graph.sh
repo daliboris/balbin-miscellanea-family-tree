@@ -18,12 +18,16 @@ Usage: src/scripts/vsdx-to-graph.sh [options]
                              (default: ../../../local/family-tree/input/relations)
   --output-directory DIR     folder for the graphs and reports (default: ../../../local/family-tree/output/graph)
   --include-filter REGEX     regular expression the file names must match (default: \.vsdx$),
-                             e.g. "Tabule II_" for one table
+                             e.g. "Tabule_II_" for one table
   --snap-tolerance NUMBER    largest distance (inches) of a free connector end from a box edge to count as
                              touching the box (default 0.1)
   --row-tolerance NUMBER     slack (inches) when testing whether two spouses are on one row (default 0.2)
   --union-distance NUMBER    largest distance (inches) of a child's free connector end from the middle of its
                              parents' marriage line (default 0.6)
+  --edition FILE             TEI of the edition, against which the links of the boxes to the edition
+                             (link in the relations files) are checked (default of the pipeline:
+                             ../../../local/edition/text/output/tei/miscellanea-decas-ii-liber-i-00-19.xml)
+  --no-edition               do not read the edition: the links are taken over without being checked
   --debug-path DIR           folder for intermediate results (the parts read from each .vsdx as
                              <name>.vsdx.xml); none by default
   --processor NAME           morgana (default) or calabash
@@ -31,7 +35,8 @@ Usage: src/scripts/vsdx-to-graph.sh [options]
 
 Examples:
   src/scripts/vsdx-to-graph.sh
-  src/scripts/vsdx-to-graph.sh --include-filter 'Tabule II_' --union-distance 0.4 --processor calabash
+  src/scripts/vsdx-to-graph.sh --include-filter 'Tabule_II_' --union-distance 0.4 --processor calabash
+  src/scripts/vsdx-to-graph.sh --edition ../../../local/edition/text/output/jinn-tap/miscellanea-decas-ii-liber-i-00-19.xml
   src/scripts/vsdx-to-graph.sh --output-directory ../../../local/family-tree/output/test \
     --debug-path ../../../local/family-tree/output/debug
 EOF
@@ -48,7 +53,8 @@ number() {
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help|'-?') usage; exit 0 ;;
-    --input-directory|--relations-directory|--output-directory|--include-filter|--debug-path|--snap-tolerance|--row-tolerance|--union-distance|--processor)
+    --no-edition) add edition ''; shift; continue ;;
+    --input-directory|--relations-directory|--output-directory|--include-filter|--debug-path|--edition|--snap-tolerance|--row-tolerance|--union-distance|--processor)
       [ $# -ge 2 ] || { usage >&2; exit 2; }
       case "$1" in
         --snap-tolerance|--row-tolerance|--union-distance) number "${1#--}" "$2" ;;

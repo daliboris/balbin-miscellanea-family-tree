@@ -39,4 +39,33 @@
     </xsl:document>
   </xsl:function>
 
+  <xd:doc xml:lang="en">
+    <xd:desc>The minimal drawing with relations and the edition text, as bft:vsdx-to-graph makes it when it gets
+      the edition: the given divs in ft:edition-text.</xd:desc>
+    <xd:param name="relations">Content of ft:relations (none: no relations).</xd:param>
+    <xd:param name="edition">The divs of the edition (none: no ft:edition-text, the edition was not given).</xd:param>
+    <xd:return>The document to transform.</xd:return>
+  </xd:doc>
+  <xd:doc xml:lang="cs">
+    <xd:desc>Minimální kresba s vazbami a textem edice, jak ji vytvoří bft:vsdx-to-graph, když dostane edici:
+      dané oddíly ve ft:edition-text.</xd:desc>
+    <xd:param name="relations">Obsah ft:relations (nic: bez vazeb).</xd:param>
+    <xd:param name="edition">Oddíly edice (nic: bez ft:edition-text, edice nebyla zadána).</xd:param>
+    <xd:return>Dokument k transformaci.</xd:return>
+  </xd:doc>
+  <xsl:function name="test:vsdx" as="document-node()">
+    <xsl:param name="relations" as="element()*" />
+    <xsl:param name="edition" as="element()*" />
+    <xsl:document>
+      <ft:vsdx>
+        <xsl:sequence select="test:vsdx($relations)/ft:vsdx/(@*, *)" />
+        <xsl:if test="exists($edition)">
+          <ft:edition-text>
+            <xsl:sequence select="$edition" />
+          </ft:edition-text>
+        </xsl:if>
+      </ft:vsdx>
+    </xsl:document>
+  </xsl:function>
+
 </xsl:stylesheet>

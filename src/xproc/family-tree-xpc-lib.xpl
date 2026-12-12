@@ -5,6 +5,7 @@
   xmlns:svrl="http://purl.oclc.org/dsdl/svrl"
   xmlns:ft="https://www.daliboris.cz/ns/family-tree"
   xmlns:bft="https://www.daliboris.cz/ns/xproc/family-tree"
+  xmlns:tei="http://www.tei-c.org/ns/1.0"
   version="3.0">
 
   <p:documentation>
@@ -52,14 +53,21 @@
         <code>bft:read-vsdx</code>) into a family tree graph (<code>ft:graph</code>, see
         <code>xslt/vsdx-to-graph.xsl</code>), completed by an optional relations file
         (<code>ft:relations</code>), and checks the graph with <code>schematron/graph.sch</code>. Port
-        <code>report</code>: the SVRL report of the check.</p>
+        <code>report</code>: the SVRL report of the check. Port <code>edition</code>: the TEI of the edition
+        (optional); the div named in <code>ft:edition/@div</code> of the relations is passed to the stylesheet to
+        check the links of the boxes to the edition.</p>
       <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs">Převede části kresby (z <code>bft:read-vsdx</code>)
         na graf rodokmenu (<code>ft:graph</code>, viz <code>xslt/vsdx-to-graph.xsl</code>), doplněný nepovinným
         souborem vazeb (<code>ft:relations</code>), a graf zkontroluje pomocí
-        <code>schematron/graph.sch</code>. Port <code>report</code>: zpráva SVRL z kontroly.</p>
+        <code>schematron/graph.sch</code>. Port <code>report</code>: zpráva SVRL z kontroly. Port
+        <code>edition</code>: TEI edice (nepovinné); oddíl uvedený v <code>ft:edition/@div</code> ve vazbách se
+        předá stylesheetu ke kontrole odkazů rámečků do edice.</p>
     </p:documentation>
     <p:input port="source" primary="true" />
     <p:input port="relations" sequence="true">
+      <p:empty />
+    </p:input>
+    <p:input port="edition" sequence="true">
       <p:empty />
     </p:input>
     <p:output port="result" primary="true" pipe="result@validate" />
@@ -73,9 +81,38 @@
       select="if ($debug) then p:urify($debug-path || '/', $base-uri) else ()" />
     <p:variable name="name" as="xs:string" select="replace(string(/ft:vsdx/@name), '\.vsdx$', '', 'i')" />
 
-    <p:insert match="/ft:vsdx" position="last-child">
+    <p:insert name="with-relations" match="/ft:vsdx" position="last-child">
       <p:with-input port="insertion" pipe="relations@vsdx-to-graph" />
     </p:insert>
+    <!-- the div of the edition with this table, wrapped in ft:edition-text; only when the edition is given -->
+    <!-- collection() in p:variable does not see the documents of a pipe (Morgana 1.9, Calabash 3.1): the div is
+         read from ft:vsdx with the relations inserted, the presence of the edition by p:count -->
+    <p:variable name="edition-div" as="xs:string" select="string((/ft:vsdx/ft:relations/ft:edition/@div)[1])" />
+    <p:count name="edition-count">
+      <p:with-input pipe="edition@vsdx-to-graph" />
+    </p:count>
+    <p:variable name="has-edition" as="xs:boolean" select="/c:result ne '0'" pipe="result@edition-count" />
+    <!-- the branches read ft:vsdx explicitly: their default input would be the result of p:count -->
+    <p:choose>
+      <p:when test="$has-edition">
+        <p:output port="result" />
+        <p:insert match="/ft:vsdx" position="last-child">
+          <p:with-input port="source" pipe="result@with-relations" />
+          <p:with-input port="insertion">
+            <p:inline exclude-inline-prefixes="#all"><ft:edition-text /></p:inline>
+          </p:with-input>
+        </p:insert>
+        <p:insert match="/ft:vsdx/ft:edition-text" position="last-child">
+          <p:with-input port="insertion" select="//tei:div[@xml:id = $edition-div]" pipe="edition@vsdx-to-graph" />
+        </p:insert>
+      </p:when>
+      <p:otherwise>
+        <p:output port="result" />
+        <p:identity>
+          <p:with-input pipe="result@with-relations" />
+        </p:identity>
+      </p:otherwise>
+    </p:choose>
     <p:if test="$debug">
       <p:store href="{$debug-path-uri || encode-for-uri($name) || '.vsdx.xml'}"
         serialization="map{'indent' : true(), 'encoding' : 'UTF-8'}" />
@@ -124,15 +161,17 @@
         <code>relations-directory</code> if it exists. Stores <code>&lt;name&gt;.graph.xml</code> and the
         SVRL report <code>&lt;name&gt;.svrl.xml</code> in <code>output-directory</code>. With
         <code>tei-directory</code> it also makes the TEI (<code>bft:graph-to-tei</code>) and stores
-        <code>&lt;name&gt;.xml</code> and its SVRL report <code>&lt;name&gt;.svrl.xml</code> there. The result is
-        a summary (<code>ft:summary</code>) with the issues and failed checks of each file.</p>
+        <code>&lt;name&gt;.xml</code> and its SVRL report <code>&lt;name&gt;.svrl.xml</code> there. With
+        <code>edition</code> (the TEI of the edition) the links of the boxes to the edition are checked. The
+        result is a summary (<code>ft:summary</code>) with the issues and failed checks of each file.</p>
       <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs">Převede každý soubor VSDX ve složce na graf
         (<code>bft:read-vsdx</code>, <code>bft:vsdx-to-graph</code>). Vazby k <code>&lt;název&gt;.vsdx</code>
         načte ze souboru <code>&lt;název&gt;.relations.xml</code> ve složce <code>relations-directory</code>,
         pokud existuje. Do <code>output-directory</code> uloží <code>&lt;název&gt;.graph.xml</code> a zprávu SVRL
         <code>&lt;název&gt;.svrl.xml</code>. S <code>tei-directory</code> vytvoří i TEI
         (<code>bft:graph-to-tei</code>) a uloží tam <code>&lt;název&gt;.xml</code> a jeho zprávu SVRL
-        <code>&lt;název&gt;.svrl.xml</code>. Výsledkem je přehled (<code>ft:summary</code>) s problémy a
+        <code>&lt;název&gt;.svrl.xml</code>. S <code>edition</code> (TEI edice) se kontrolují
+        odkazy rámečků do edice. Výsledkem je přehled (<code>ft:summary</code>) s problémy a
         neúspěšnými kontrolami každého souboru.</p>
     </p:documentation>
     <p:output port="result" />
@@ -140,6 +179,7 @@
     <p:option name="relations-directory" as="xs:string" required="true" />
     <p:option name="output-directory" as="xs:string" required="true" />
     <p:option name="tei-directory" as="xs:string?" />
+    <p:option name="edition" as="xs:string?" />
     <p:option name="include-filter" as="xs:string" required="true" />
     <p:option name="parameters" as="map(xs:QName, item()*)?" />
     <p:option name="debug-path" as="xs:string?" select="()" />
@@ -153,6 +193,23 @@
     <p:variable name="tei" as="xs:boolean" select="$tei-directory || '' ne ''" />
     <p:variable name="tei-uri" as="xs:anyURI?"
       select="if ($tei) then p:urify($tei-directory || '/', $base-uri) else ()" />
+
+    <!-- the edition TEI, read once for all tables -->
+    <p:choose name="edition">
+      <p:when test="$edition || '' ne ''">
+        <p:output port="result" sequence="true" />
+        <!-- spaces encoded again: p:urify decodes %20 in Morgana 1.9 (see docs/gotchas.md) -->
+        <p:load href="{replace(p:urify($edition, $base-uri), ' ', '%20')}" />
+      </p:when>
+      <p:otherwise>
+        <p:output port="result" sequence="true" />
+        <p:identity>
+          <p:with-input>
+            <p:empty />
+          </p:with-input>
+        </p:identity>
+      </p:otherwise>
+    </p:choose>
 
     <!-- the folder of relations is optional -->
     <p:try name="relations-list">
@@ -201,6 +258,7 @@
       <bft:read-vsdx href="{$input-uri || encode-for-uri($file-name)}" file-name="{$file-name}" />
       <bft:vsdx-to-graph name="graph" base-uri="{$base-uri}">
         <p:with-input port="relations" pipe="result@relations" />
+        <p:with-input port="edition" pipe="result@edition" />
         <p:with-option name="parameters" select="$parameters" />
         <p:with-option name="debug-path" select="$debug-path" />
       </bft:vsdx-to-graph>
@@ -290,6 +348,7 @@
     <p:option name="graph-directory" as="xs:string" required="true" />
     <p:option name="tei-directory" as="xs:string" required="true" />
     <p:option name="include-filter" as="xs:string" required="true" />
+    <p:option name="edition" as="xs:string?" />
     <p:option name="parameters" as="map(xs:QName, item()*)?" />
     <p:option name="debug-path" as="xs:string?" select="()" />
     <p:option name="base-uri" as="xs:anyURI" select="static-base-uri()" />
@@ -298,6 +357,7 @@
       relations-directory="{$relations-directory}" output-directory="{$graph-directory}"
       tei-directory="{$tei-directory}" include-filter="{$include-filter}">
       <p:with-option name="parameters" select="$parameters" />
+      <p:with-option name="edition" select="$edition" />
       <p:with-option name="debug-path" select="$debug-path" />
     </bft:vsdx-directory-to-graph>
   </p:declare-step>

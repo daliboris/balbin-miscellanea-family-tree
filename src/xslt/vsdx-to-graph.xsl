@@ -8,6 +8,7 @@
   xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
   xmlns:pr="http://schemas.openxmlformats.org/package/2006/relationships"
   xmlns:ft="https://www.daliboris.cz/ns/family-tree"
+  xmlns:tei="http://www.tei-c.org/ns/1.0"
   xmlns:xd="http://www.oxygenxml.com/ns/doc/xsl"
   exclude-result-prefixes="#all"
   expand-text="yes">
@@ -88,6 +89,27 @@
     <xd:desc>Vazby doplňující kresbu (mohou chybět).</xd:desc>
   </xd:doc>
   <xsl:variable name="relations" as="element(ft:relations)?" select="$vsdx/ft:relations" />
+
+  <xd:doc xml:lang="en">
+    <xd:desc>The id of the div of the edition text with this table (<xd:i>ft:edition/@div</xd:i> of the
+      relations, e.g. <xd:i>div.03.00</xd:i>); empty if the table is not linked to the edition.</xd:desc>
+  </xd:doc>
+  <xd:doc xml:lang="cs">
+    <xd:desc>Id oddílu (div) textu edice s touto tabulí (<xd:i>ft:edition/@div</xd:i> ve vazbách, např.
+      <xd:i>div.03.00</xd:i>); prázdné, pokud tabule není propojena s edicí.</xd:desc>
+  </xd:doc>
+  <xsl:variable name="edition-div" as="xs:string?" select="$relations/ft:edition/@div ! string()" />
+
+  <xd:doc xml:lang="en">
+    <xd:desc>The edition text, if the pipeline got it: <xd:i>ft:edition-text</xd:i> with the div
+      <xd:i>$edition-div</xd:i> (empty if the edition has no such div). Without it the links are not
+      checked.</xd:desc>
+  </xd:doc>
+  <xd:doc xml:lang="cs">
+    <xd:desc>Text edice, pokud ho pipeline dostala: <xd:i>ft:edition-text</xd:i> s oddílem
+      <xd:i>$edition-div</xd:i> (prázdné, pokud edice takový oddíl nemá). Bez něj se odkazy nekontrolují.</xd:desc>
+  </xd:doc>
+  <xsl:variable name="edition-text" as="element(ft:edition-text)?" select="$vsdx/ft:edition-text" />
 
   <xd:doc xml:lang="en">
     <xd:desc>The first page of the drawing in visio/pages/pages.xml.</xd:desc>
@@ -241,6 +263,29 @@
   </xsl:variable>
 
   <xd:doc xml:lang="en">
+    <xd:desc>Links of the boxes to the edition text (<xd:i>ft:link</xd:i> of the relations), by the id of the
+      person: <xd:i>@corresp</xd:i> is the xml:id of the persName in the edition, <xd:i>@paragraph</xd:i> the
+      number of the paragraph (p or head, counted from 1 as in the edition ids) for an item without persName;
+      neither means a box not present in the edition. A box with two links is an error.</xd:desc>
+  </xd:doc>
+  <xd:doc xml:lang="cs">
+    <xd:desc>Odkazy rámečků do textu edice (<xd:i>ft:link</xd:i> ve vazbách) podle id osoby:
+      <xd:i>@corresp</xd:i> je xml:id elementu persName v edici, <xd:i>@paragraph</xd:i> číslo odstavce (p nebo
+      head, počítáno od 1 jako v id edice) u položky bez persName; ani jedno znamená rámeček, který v edici není.
+      Rámeček se dvěma odkazy je chyba.</xd:desc>
+  </xd:doc>
+  <xsl:variable name="edition-links" as="map(xs:string, element(ft:link))">
+    <xsl:variable name="pairs" as="map(xs:string, element(ft:link))*"
+      select="$relations/ft:link ! map{ft:resolve(.) : .}" />
+    <xsl:variable name="ids" as="xs:string*" select="$pairs ! map:keys(.)" />
+    <xsl:for-each select="$ids[index-of($ids, .)[2]][1]">
+      <xsl:sequence select="error(xs:QName('ft:duplicate-link'),
+        'Relations: ' || ft:describe(.) || ' has more than one link to the edition.')" />
+    </xsl:for-each>
+    <xsl:sequence select="map:merge($pairs)" />
+  </xsl:variable>
+
+  <xd:doc xml:lang="en">
     <xd:desc>Descents from the connectors and from the relations, one per child and set of parents.</xd:desc>
   </xd:doc>
   <xd:doc xml:lang="cs">
@@ -337,6 +382,9 @@
       page-height="{ft:round(xs:double($page-entry/v:PageSheet/v:Cell[@N = 'PageHeight']/@V))}"
       generations="{max(($levels?* ! (. + 1), 0))}"
       components="{max(($components?*, 0))}">
+      <xsl:if test="exists($edition-div)">
+        <xsl:attribute name="edition-div" select="$edition-div" />
+      </xsl:if>
       <ft:persons>
         <xsl:for-each select="$persons">
           <xsl:sort select="$levels(@id)" />
@@ -345,6 +393,7 @@
             <xsl:copy-of select="@id, @shape" />
             <xsl:attribute name="generation" select="$levels(@id)" />
             <xsl:attribute name="component" select="$components(@id)" />
+            <xsl:copy-of select="$edition-links(@id)/(@corresp, @paragraph)" />
             <xsl:copy-of select="@* except (@id, @shape), node()" />
           </xsl:copy>
         </xsl:for-each>
@@ -360,6 +409,7 @@
           <xsl:sequence select="$connector-links/self::ft:issue" />
           <xsl:sequence select="ft:conflict-issues($levels)" />
           <xsl:sequence select="ft:component-issues($components)" />
+          <xsl:sequence select="ft:edition-issues()" />
           <xsl:for-each select="($page/v:Shapes/v:Shape except $connector-shapes)[not(@ID = $ignored)][empty(ft:lines(.))]">
             <ft:issue type="empty-shape" severity="info" shape="{@ID}">Shape {@ID} has no text and is not a
               connector; it is left out.</ft:issue>
@@ -766,6 +816,61 @@
         {if (count($ids) = 1) then 'A person is' else count($ids) || ' persons are'} not linked to the rest of the
         tree: {ft:describe-all($ids)}.</ft:issue>
     </xsl:for-each>
+  </xsl:function>
+
+  <xd:doc xml:lang="en">
+    <xd:desc>Issues of the links to the edition: links without the div of the edition, boxes without a link in a
+      linked table, two boxes linked to one persName, and, when the edition text is given, links to ids or
+      paragraphs not present in the div (the ids of the edition are positional and change with its text).</xd:desc>
+    <xd:return>ft:issue elements.</xd:return>
+  </xd:doc>
+  <xd:doc xml:lang="cs">
+    <xd:desc>Problémy odkazů do edice: odkazy bez oddílu edice, rámečky bez odkazu v propojené tabuli, dva rámečky
+      s odkazem na jeden persName a, je-li dán text edice, odkazy na id nebo odstavce, které v oddílu nejsou (id
+      edice jsou poziční a mění se s jejím textem).</xd:desc>
+    <xd:return>Elementy ft:issue.</xd:return>
+  </xd:doc>
+  <xsl:function name="ft:edition-issues" as="element(ft:issue)*">
+    <xsl:variable name="links" as="element(ft:link)*" select="$relations/ft:link" />
+    <xsl:variable name="div" as="element(tei:div)?" select="$edition-text/tei:div[@xml:id = $edition-div][1]" />
+    <xsl:variable name="paragraphs" as="xs:integer" select="count($div/(tei:p | tei:head))" />
+    <xsl:if test="exists($links) and empty($edition-div)">
+      <ft:issue type="missing-edition-div" severity="warning">The relations link boxes to the edition but give no
+        div (ft:edition/@div).</ft:issue>
+    </xsl:if>
+    <xsl:if test="exists($edition-div)">
+      <xsl:variable name="unlinked" as="xs:string*" select="$persons/@id[not(map:contains($edition-links, .))]" />
+      <xsl:if test="exists($unlinked)">
+        <ft:issue type="unlinked-edition" severity="warning" persons="{$unlinked}">Not linked to the edition
+          ({$edition-div}): {ft:describe-all($unlinked)}.</ft:issue>
+      </xsl:if>
+      <xsl:for-each-group select="$links[@corresp]" group-by="string(@corresp)">
+        <xsl:if test="count(current-group()) gt 1">
+          <ft:issue type="duplicate-edition-id" severity="warning" corresp="{current-grouping-key()}">Several boxes
+            are linked to {current-grouping-key()}: {ft:describe-all(current-group() ! ft:resolve(.))}.</ft:issue>
+        </xsl:if>
+      </xsl:for-each-group>
+    </xsl:if>
+    <xsl:if test="exists($edition-div) and exists($edition-text)">
+      <xsl:choose>
+        <xsl:when test="empty($div)">
+          <ft:issue type="unknown-edition-div" severity="warning">The edition has no div {$edition-div}; the links
+            are not checked.</ft:issue>
+        </xsl:when>
+        <xsl:otherwise>
+          <xsl:for-each select="$links[@corresp][not(@corresp = $div//tei:persName/@xml:id)]">
+            <ft:issue type="unknown-edition-id" severity="warning" corresp="{@corresp}">{ft:describe(ft:resolve(.))}
+              is linked to {@corresp}, which is not a persName of {$edition-div} in the edition.</ft:issue>
+          </xsl:for-each>
+          <xsl:for-each select="$links[@paragraph][not(@paragraph castable as xs:integer
+              and xs:integer(@paragraph) = 1 to $paragraphs)]">
+            <ft:issue type="unknown-edition-paragraph" severity="warning" paragraph="{@paragraph}">
+              {ft:describe(ft:resolve(.))} is linked to paragraph {@paragraph}, but {$edition-div} has
+              {$paragraphs}.</ft:issue>
+          </xsl:for-each>
+        </xsl:otherwise>
+      </xsl:choose>
+    </xsl:if>
   </xsl:function>
 
   <xd:doc xml:lang="en">

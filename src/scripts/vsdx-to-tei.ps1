@@ -40,6 +40,13 @@ Largest distance (inches) of a child's free connector end from the middle of its
 .PARAMETER GroupPattern
 Regular expression (case ignored) of the text of a collective item, encoded as personGrp (default: potomstvo).
 
+.PARAMETER Edition
+The TEI of the edition, against which the links of the boxes to the edition (ft:link in the relations files) are
+checked (default of the pipeline: ../../../local/edition/text/output/tei/miscellanea-decas-ii-liber-i-00-19.xml).
+
+.PARAMETER NoEdition
+Do not read the edition: the links are taken over from the relations files without being checked.
+
 .PARAMETER DebugPath
 Folder for intermediate results (the parts read from each .vsdx as <name>.vsdx.xml); none by default.
 
@@ -58,6 +65,10 @@ src/scripts/vsdx-to-tei.ps1 -IncludeFilter 'Tabule_II_' -Processor calabash
 Converts only Tabule II, in Calabash.
 
 .EXAMPLE
+src/scripts/vsdx-to-tei.ps1 -NoEdition
+Converts all tables without checking their links to the edition.
+
+.EXAMPLE
 src/scripts/vsdx-to-tei.ps1 -TeiDirectory ../../../local/family-tree/output/tei-test -GroupPattern 'potomstvo|knížata'
 #>
 [CmdletBinding()]
@@ -71,6 +82,8 @@ param(
     [string]$RowTolerance = '',
     [string]$UnionDistance = '',
     [string]$GroupPattern = '',
+    [string]$Edition = '',
+    [switch]$NoEdition,
     [string]$DebugPath = '',
     [ValidateSet('morgana', 'calabash')]
     [string]$Processor = 'morgana',
@@ -89,6 +102,8 @@ if ($GraphDirectory) { $values['graph-directory'] = $GraphDirectory }
 if ($TeiDirectory) { $values['tei-directory'] = $TeiDirectory }
 if ($IncludeFilter) { $values['include-filter'] = $IncludeFilter }
 if ($DebugPath) { $values['debug-path'] = $DebugPath }
+if ($NoEdition) { $values['edition'] = '' }
+elseif ($Edition) { $values['edition'] = $Edition }
 $parameters = @()
 foreach ($p in @(@('snap-tolerance', $SnapTolerance), @('row-tolerance', $RowTolerance), @('union-distance', $UnionDistance))) {
     if ($p[1]) {

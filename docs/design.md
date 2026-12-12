@@ -76,11 +76,11 @@ sections below are updated with what they found.
 
 ## Additional relations: `<name>.relations.xml`
 
-One optional file per table, named after the `.vsdx` (`M2_1_Tabule II_02.relations.xml`), in
+One optional file per table, named after the `.vsdx` (`M2_1_Tabule_II_02.relations.xml`), in
 `../local/family-tree/input/relations/`. Namespace `https://www.daliboris.cz/ns/family-tree`.
 
 ```xml
-<relations xmlns="https://www.daliboris.cz/ns/family-tree" source="M2_1_Tabule II_02.vsdx">
+<relations xmlns="https://www.daliboris.cz/ns/family-tree" source="M2_1_Tabule_II_02.vsdx">
   <child name="Petr Lucemburský">
     <parent name="Ludvík Lucemburský"/>
     <parent name="Jana"/>
@@ -110,6 +110,36 @@ One optional file per table, named after the `.vsdx` (`M2_1_Tabule II_02.relatio
   persons and generation conflicts with texts and shape ids, from which the file can be filled in.
 - Later (user's decision, 2026-12-12): links to the person register of the edition (`@ref`/`@key`), e.g.
   `<person name="…" ref="…"/>`.
+
+## Links to the edition text
+
+The tables are part of the digital edition together with the paragraphs that describe them in
+`miscellanea-decas-ii-liber-i-00-19.xml` (pp. 11–13: Tabule I–III = `div.03.00`–`div.03.02`). User's decision
+(2026-12-12): a box of the tree keeps **its own `xml:id`** and refers to the name in the text by **`@corresp`**.
+
+- The links are in the relations file, made once from the hand pairing
+  `../local/family-tree/compare/visio-edition.align.txt` (all 113 boxes: 108 names, 4 paragraphs, 1 missing):
+
+  ```xml
+  <edition div="div.03.01"/>
+  <link shape="1" name="Václav Otakar II." corresp="per.div-03.01.p-02.01"/>  <!-- the persName of the box -->
+  <link shape="100" name="Královské potomstvo Francie" paragraph="14"/>     <!-- paragraph without a persName -->
+  <link shape="151" name="Barbora"/>                                         <!-- not in the edition -->
+  ```
+
+  `shape`/`name` identify the box as elsewhere in the file. The persName of a box is the first name of the part
+  of the paragraph it corresponds to (parts are separated by `ψ`, `–` and `;`); paragraphs are counted as the
+  edition counts them (`head` = 1).
+- The graph gets `ft:graph/@edition-div` and `ft:person/@corresp` or `@paragraph`; a box with two links is an
+  error (`ft:duplicate-link`).
+- The option `edition` (entry pipelines, scripts `-Edition`/`-NoEdition`) names the TEI of the edition; its div
+  is inserted into `ft:vsdx` as `ft:edition-text` and the links are checked against it: warnings
+  `unknown-edition-div`, `unknown-edition-id` (not a `persName` of the div), `unknown-edition-paragraph`,
+  `duplicate-edition-id`, `unlinked-edition` (a box without a link in a linked table) and `missing-edition-div`
+  (links without `edition`). Without the edition (empty option) the links are taken over unchecked.
+- The edition ids are positional (`per.div-<div>.p-<paragraph>.<number>`, made by
+  `../balbin-miscellanea-edition/src/xslt/conversion/tei-add-xml-id.xsl`): a change of the paragraphs or names
+  of a div changes them, and the check then reports the links to be updated.
 
 ## TEI
 
@@ -144,14 +174,21 @@ One optional file per table, named after the `.vsdx` (`M2_1_Tabule II_02.relatio
 - `<listRelation>` inside the tree: `<relation name="spouse" mutual="…"/>` (partners from left to right),
   `<relation name="parent" active="…" passive="…"/>` (one per child; parents from left to right); spouses first,
   then descents, ordered by the persons.
-- `xml:id` from the table and the shape id (e.g. `t3-p141`). The table id is `t` + the Roman number after
-  `Tabule` in the file name (`M2_1_Tabule_III_02` → `t3`), or the XSLT parameter `table-id`; the root `TEI`
-  has the table id, the title is `Tabule III`. Without a number the file name is used.
+- `xml:id` of a table linked to the edition (see above) comes from the edition, so that it is unique in it:
+  the root `TEI` `ft.div-03.00`, a person `ft.` + the id of its persName with `corresp="#…"`
+  (`<person xml:id="ft.per.div-03.00.p-02.01" corresp="#per.div-03.00.p-02.01">`), an item without a persName
+  the paragraph (`ft.div-03.01.p-14`), a box missing in the edition the shape (`ft.div-03.02.v-151`). The whole
+  edition id is kept after the prefix because the edition counts `per.` and `noble.` separately (the suffixes
+  alone could repeat). The prefix is the XSLT parameter `id-prefix` (default `ft`).
+- `xml:id` of a table not linked: the table and the shape id (e.g. `t3-p141`). The table id is `t` + the Roman
+  number after `Tabule` in the file name (`M2_1_Tabule_III_02` → `t3`), or the XSLT parameter `table-id`; the
+  root `TEI` has the table id. Without a number the file name is used. The title is `Tabule III` in both cases.
 - The lines of the shape text are kept, separated by `<lb/>` (they often separate the name from the
   description: "Marie / dcera Františka, vévody z Nevers").
 - `tei.sch` checks: one tree, generations numbered 1, 2, … in order and not empty, unique ids, names, pointers
   referring to persons of the table, spouses in one generation, parents in one generation and the child one
-  below, no own parent, every person in a relation, only `spouse` and `parent`. It is meant also for a TEI
+  below, no own parent, every person in a relation, only `spouse` and `parent`, `@corresp` one pointer used by
+  one person only (whether it exists in the edition is checked in the graph). It is meant also for a TEI
   corrected by hand (the source of the SVG).
 - A graph with more than one component (an unlinked part, reported as `unlinked-component`) has generations
   counted per component; its TEI would mix them. Such a table needs `.relations.xml` first.
@@ -182,3 +219,5 @@ One optional file per table, named after the `.vsdx` (`M2_1_Tabule II_02.relatio
 3. SVG from TEI, compared visually with the PDFs.
 4. Integration into Jinks.
 5. Later: splitting of the shape text, links to the person register.
+
+Links of the boxes to the edition text (`@corresp`, edition-based ids) were added on 2026-12-12.

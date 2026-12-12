@@ -20,7 +20,7 @@ Folder with the <name>.relations.xml files; may be missing (default: ../../../lo
 Folder for the graphs and reports (default: ../../../local/family-tree/output/graph).
 
 .PARAMETER IncludeFilter
-Regular expression the file names must match (default: \.vsdx$), e.g. "Tabule II_" for one table.
+Regular expression the file names must match (default: \.vsdx$), e.g. "Tabule_II_" for one table.
 
 .PARAMETER SnapTolerance
 Largest distance (inches) of a free connector end from a box edge to count as touching the box (default 0.1).
@@ -31,6 +31,13 @@ Slack (inches) when testing whether two spouses are on one row (default 0.2).
 .PARAMETER UnionDistance
 Largest distance (inches) of a child's free connector end from the middle of its parents' marriage line
 (default 0.6).
+
+.PARAMETER Edition
+The TEI of the edition, against which the links of the boxes to the edition (ft:link in the relations files) are
+checked (default of the pipeline: ../../../local/edition/text/output/tei/miscellanea-decas-ii-liber-i-00-19.xml).
+
+.PARAMETER NoEdition
+Do not read the edition: the links are taken over from the relations files without being checked.
 
 .PARAMETER DebugPath
 Folder for intermediate results (the parts read from each .vsdx as <name>.vsdx.xml); none by default.
@@ -46,8 +53,12 @@ src/scripts/vsdx-to-graph.ps1
 Converts all tables with the defaults.
 
 .EXAMPLE
-src/scripts/vsdx-to-graph.ps1 -IncludeFilter 'Tabule II_' -UnionDistance 0.4 -Processor calabash
+src/scripts/vsdx-to-graph.ps1 -IncludeFilter 'Tabule_II_' -UnionDistance 0.4 -Processor calabash
 Converts only Tabule II with a stricter distance to the marriage line, in Calabash.
+
+.EXAMPLE
+src/scripts/vsdx-to-graph.ps1 -Edition ../../../local/edition/text/output/jinn-tap/miscellanea-decas-ii-liber-i-00-19.xml
+Checks the links to the edition against another version of the edition text.
 
 .EXAMPLE
 src/scripts/vsdx-to-graph.ps1 -OutputDirectory ../../../local/family-tree/output/test -DebugPath ../../../local/family-tree/output/debug
@@ -61,6 +72,8 @@ param(
     [string]$SnapTolerance = '',
     [string]$RowTolerance = '',
     [string]$UnionDistance = '',
+    [string]$Edition = '',
+    [switch]$NoEdition,
     [string]$DebugPath = '',
     [ValidateSet('morgana', 'calabash')]
     [string]$Processor = 'morgana',
@@ -78,6 +91,8 @@ if ($RelationsDirectory) { $values['relations-directory'] = $RelationsDirectory 
 if ($OutputDirectory) { $values['output-directory'] = $OutputDirectory }
 if ($IncludeFilter) { $values['include-filter'] = $IncludeFilter }
 if ($DebugPath) { $values['debug-path'] = $DebugPath }
+if ($NoEdition) { $values['edition'] = '' }
+elseif ($Edition) { $values['edition'] = $Edition }
 $parameters = @()
 foreach ($p in @(@('snap-tolerance', $SnapTolerance), @('row-tolerance', $RowTolerance), @('union-distance', $UnionDistance))) {
     if ($p[1]) {

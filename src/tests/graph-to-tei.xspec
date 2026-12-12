@@ -92,4 +92,50 @@
     <x:expect label="no listRelation without relations" test="empty(//tei:listRelation)" />
   </x:scenario>
 
+  <x:scenario label="Graph linked to the edition">
+    <x:context>
+      <ft:graph source="M2_1_Tabule_I_02.vsdx" generations="2" components="1" edition-div="div.03.00">
+        <ft:persons>
+          <ft:person id="s1" shape="1" generation="0" component="1" left="1" right="2" bottom="2" top="3"
+            corresp="per.div-03.00.p-02.01"><ft:line>Slavibor, mělnický hrabě</ft:line></ft:person>
+          <ft:person id="s2" shape="2" generation="0" component="1" left="3" right="4" bottom="2" top="3"
+            corresp="per.div-03.00.p-02.02"><ft:line>Lidoslava</ft:line></ft:person>
+          <ft:person id="s3" shape="3" generation="1" component="1" left="1" right="2" bottom="1" top="2"
+            paragraph="3"><ft:line>císařské potomstvo</ft:line></ft:person>
+          <ft:person id="s4" shape="4" generation="1" component="1" left="3" right="4" bottom="1" top="2">
+            <ft:line>Barbora</ft:line></ft:person>
+        </ft:persons>
+        <ft:unions><ft:union id="u1" partners="s1 s2" method="glued" connector="9" /></ft:unions>
+        <ft:descents>
+          <ft:descent child="s3" parents="s1 s2" method="glued" connector="10" />
+          <ft:descent child="s4" parents="s1 s2" method="glued" connector="11" />
+        </ft:descents>
+        <ft:issues />
+      </ft:graph>
+    </x:context>
+    <x:expect label="root: the prefix and the div" test="string(/tei:TEI/@xml:id)" select="'ft.div-03.00'" />
+    <x:expect label="ids from the persName (with @corresp), the paragraph, or the Visio shape"
+      test="//tei:listPerson[@type = 'generation']/*/string-join((@xml:id, @corresp), ' ')"
+      select="'ft.per.div-03.00.p-02.01 #per.div-03.00.p-02.01', 'ft.per.div-03.00.p-02.02 #per.div-03.00.p-02.02',
+        'ft.div-03.00.p-03', 'ft.div-03.00.v-4'" />
+    <x:expect label="relations point to the new ids"
+      test="string(//tei:relation[@name = 'spouse']/@mutual)"
+      select="'#ft.per.div-03.00.p-02.01 #ft.per.div-03.00.p-02.02'" />
+  </x:scenario>
+
+  <x:scenario label="id-prefix">
+    <x:param name="id-prefix" select="'tree'" />
+    <x:context>
+      <ft:graph source="mini.vsdx" generations="1" components="1" edition-div="div.01">
+        <ft:persons>
+          <ft:person id="s1" shape="1" generation="0" component="1" left="1" right="2" bottom="1" top="2"
+            corresp="per.div-01.p-02.01"><ft:line>Anna</ft:line></ft:person>
+        </ft:persons>
+        <ft:unions /><ft:descents /><ft:issues />
+      </ft:graph>
+    </x:context>
+    <x:expect label="used in a linked table" test="(/tei:TEI/@xml:id, //tei:person/@xml:id) ! string()"
+      select="'tree.div-01', 'tree.per.div-01.p-02.01'" />
+  </x:scenario>
+
 </x:description>

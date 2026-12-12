@@ -1,4 +1,4 @@
-<!-- source-version: 2026-12-12T18:35:00 -->
+<!-- source-version: 2026-12-12T21:50:00 -->
 # Změny
 
 ## 2026-12-12 – Etapa 1: kresby z Visia → graf rodokmenu
@@ -42,3 +42,25 @@
   kontroloval i takové opravy. Všechny tři tabule dávají TEI platné podle `tei_all` a bez neúspěšných kontrol;
   Morgana 1.9 a Calabash 3.1 dávají shodné dokumenty (`deep-equal`). `vsdx-to-graph.xpl` se chová jako dřív (bez
   `tei-directory` žádné TEI).
+
+## 2026-12-12 – Odkazy rodokmenu do textu edice
+
+- **Požadavek:** tabule se stávají součástí digitální edice (`miscellanea-decas-ii-liber-i-00-19`, s. 11–13)
+  spolu s odstavci, které je popisují; id nesmí kolidovat s edicí a mají vycházet z jejího schématu; jméno
+  rámečku má vlastní `xml:id` a na jméno v textu odkazuje pomocí `@corresp`.
+- **Co:**
+  - soubory vazeb: nové elementy `edition` (`@div`) a `link` (`@corresp` = id `persName`, nebo `@paragraph`,
+    nebo nic); tři soubory v `../local/family-tree/input/relations/` vytvořené z ručního párování
+    v `../local/family-tree/compare/`;
+  - `vsdx-to-graph.xsl`: `ft:graph/@edition-div`, `ft:person/@corresp`/`@paragraph`, varování u odkazů, které
+    nesouhlasí s edicí, chyba `ft:duplicate-link`;
+  - knihovna: port `edition` kroku `bft:vsdx-to-graph` (oddíl vložený jako `ft:edition-text`), volba `edition`
+    kroků pro složky a vstupních pipelin (výchozí: TEI edice v `../local/edition/`), skripty `-Edition` /
+    `-NoEdition` (`--edition` / `--no-edition`);
+  - `graph-to-tei.xsl`: v propojené tabuli id `ft.per.div-03.00.p-02.01` (+ `corresp`), `ft.div-03.01.p-14`,
+    `ft.div-03.02.v-151`, kořen `ft.div-03.00`; parametr `id-prefix`; nepropojené tabule si nechávají `t1-p1`;
+  - `tei.sch`: `person-corresp`, `person-corresp-unique`; testy XSpec na všechno.
+- **Proč / výsledek:** rodokmen a text mohou být v jedné edici bez duplicitních id a každý rámeček ukazuje na
+  svou zmínku v textu. Propojeno všech 113 rámečků (108 jmen, 4 odstavce, Barbora z Tabule III v edici chybí);
+  nula problémů a neúspěšných kontrol, TEI platné proti `tei_all`, Morgana = Calabash. Opraveny také příklady
+  `'Tabule II_'` u `vsdx-to-graph` (názvy souborů teď mají podtržítka).

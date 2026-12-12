@@ -100,4 +100,19 @@
     <x:expect-assert id="one-tree" />
   </x:scenario>
 
+  <x:scenario label="Links to the edition text">
+    <x:context>
+      <TEI><text><body><listPerson type="family-tree">
+        <listPerson type="generation" n="1"><person xml:id="a" corresp="#per.1"><persName>A</persName></person><person
+            xml:id="b" corresp="#per.1"><persName>B</persName></person><person xml:id="c"
+            corresp="#per.2 #per.3"><persName>C</persName></person></listPerson>
+        <listRelation>
+          <relation name="spouse" mutual="#a #b #c" />
+        </listRelation>
+      </listPerson></body></text></TEI>
+    </x:context>
+    <x:expect-assert id="person-corresp-unique" count="2" />
+    <x:expect-assert id="person-corresp" count="1" location="//*:person[@xml:id = 'c']" />
+  </x:scenario>
+
 </x:description>

@@ -1,4 +1,4 @@
-<!-- source-version: 2026-12-12T20:45:00 -->
+<!-- source-version: 2026-12-12T21:50:00 -->
 # Úskalí
 
 ## Visio: co znamenají body připojení
@@ -68,3 +68,20 @@ XPath `||` selže stejně. Skripty proto znaky zvláštní pro cmd (`| & < > ^ %
   `graph-to-tei.xsl` proto páruje `/ft:graph`.
 - `tei.sch` má globální `sch:let` čtoucí dokument (`/tei:TEI/…`); XSpec je vyhodnotí bez kontextové položky
   (XPDY0002), pokud test neběží s `run-as="external"`. Testy Schematronu se spouštějí `xspec.bat -s`.
+
+## XProc: `collection()` v `p:variable` nevidí pipe
+
+`<p:variable select="exists(collection())" pipe="edition@step"/>` dá `false`, i když dokumenty přicházejí
+(Morgana 1.9 i Calabash 3.1, 2026-12-12). Spočítejte je pomocí `p:count` a čtěte `/c:result`. Navíc: po takovém
+`p:count` čtou kroky uvnitř následujícího `p:when`/`p:otherwise` jako výchozí vstup jeho výsledek, a `p:choose`,
+jehož větve nemají `p:output`, nemá výsledek; dokument, který mají číst, určete pomocí `pipe`.
+
+## Edice: id jsou poziční; poznámky překladatele uvnitř odstavců
+
+- Id edice (`per.div-03.00.p-02.01`) se číslují podle odstavce a jména: vložení odstavce nebo `persName` do
+  `div.03.0x` je posune a odkazy v souborech vazeb zastarají (jako `unknown-edition-id` se ohlásí, jen když id
+  zmizí; posunuté id, které dál existuje, ukazuje na jiné jméno). Po úpravě těchto oddílů párování znovu
+  zkontrolujte.
+- Ve verzi `tei/` edice jsou poznámky překladatele uvnitř odstavce jako `<note>` (v `jinn-tap/` jen `<anchor>`);
+  jejich text obsahuje pomlčky („1588–1646“), které by odstavec rozdělily na části, když pomlčky slouží jako
+  oddělovače. Při dělení poznámky vynechte.

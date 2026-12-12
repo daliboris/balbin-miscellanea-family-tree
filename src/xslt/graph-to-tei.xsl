@@ -62,6 +62,14 @@
   <xsl:param name="group-pattern" as="xs:string" select="'potomstvo'" />
 
   <xd:doc xml:lang="en">
+    <xd:desc>Prefix of the identifiers in a table linked to the edition (see <xd:i>ft:id</xd:i>).</xd:desc>
+  </xd:doc>
+  <xd:doc xml:lang="cs">
+    <xd:desc>Předpona identifikátorů v tabuli propojené s edicí (viz <xd:i>ft:id</xd:i>).</xd:desc>
+  </xd:doc>
+  <xsl:param name="id-prefix" as="xs:string" select="'ft'" />
+
+  <xd:doc xml:lang="en">
     <xd:desc>The graph.</xd:desc>
   </xd:doc>
   <xd:doc xml:lang="cs">
@@ -100,6 +108,17 @@
       replace($name, '[^\p{L}\p{N}_.-]', '-') ! (if (matches(., '^[\p{L}_]')) then . else 't-' || .))[1]" />
 
   <xd:doc xml:lang="en">
+    <xd:desc>The div of the edition text with this table in the form used by the ids of the edition
+      (<xd:i>div.03.00</xd:i> → <xd:i>div-03.00</xd:i>); empty if the table is not linked to the edition.</xd:desc>
+  </xd:doc>
+  <xd:doc xml:lang="cs">
+    <xd:desc>Oddíl textu edice s touto tabulí v podobě, jakou používají id edice (<xd:i>div.03.00</xd:i> →
+      <xd:i>div-03.00</xd:i>); prázdné, pokud tabule není propojena s edicí.</xd:desc>
+  </xd:doc>
+  <xsl:variable name="edition-div" as="xs:string?"
+    select="$graph/@edition-div[normalize-space()] ! replace(., '^div\.', 'div-')" />
+
+  <xd:doc xml:lang="en">
     <xd:desc>The persons in the order of the document: by generation, then from left to right.</xd:desc>
   </xd:doc>
   <xd:doc xml:lang="cs">
@@ -130,7 +149,7 @@
   </xd:doc>
   <xsl:template match="/ft:graph">
     <xsl:variable name="title" as="xs:string" select="($table-number ! ('Tabule ' || .), $name)[1]" />
-    <TEI xml:id="{$prefix}">
+    <TEI xml:id="{if (exists($edition-div)) then $id-prefix || '.' || $edition-div else $prefix}">
       <teiHeader>
         <fileDesc>
           <titleStmt>
@@ -147,8 +166,19 @@
         <encodingDesc>
           <p>The persons are listed by generation (<gi>listPerson</gi> with <att>type</att>="generation",
             <att>n</att> = 1 for the oldest), from left to right as in the drawing. A child is one generation
-            below its parents, spouses are in one generation. The identifiers contain the id of the Visio
-            shape.</p>
+            below its parents, spouses are in one generation.</p>
+          <xsl:choose>
+            <xsl:when test="exists($edition-div)">
+              <p>The table is part of the edition text (<att>xml:id</att>="{$graph/@edition-div}"). A person
+                refers by <att>corresp</att> to its name in the text and its identifier is that of the name with
+                the prefix "{$id-prefix}."; an item without a name in the text has the identifier of the paragraph
+                ("{$id-prefix}.{$edition-div}.p-NN"), an item missing in the text that of the Visio shape
+                ("{$id-prefix}.{$edition-div}.v-N").</p>
+            </xsl:when>
+            <xsl:otherwise>
+              <p>The identifiers contain the id of the Visio shape.</p>
+            </xsl:otherwise>
+          </xsl:choose>
         </encodingDesc>
       </teiHeader>
       <text xml:lang="cs">
@@ -184,6 +214,9 @@
   <xsl:template match="ft:person">
     <xsl:element name="{if (matches(string-join(ft:line, ' '), $group-pattern, 'i')) then 'personGrp' else 'person'}">
       <xsl:attribute name="xml:id" select="ft:id(@id)" />
+      <xsl:if test="@corresp">
+        <xsl:attribute name="corresp" select="'#' || @corresp" />
+      </xsl:if>
       <persName>
         <xsl:for-each select="ft:line">
           <xsl:if test="position() gt 1">
@@ -216,19 +249,34 @@
   </xsl:template>
 
   <xd:doc xml:lang="en">
-    <xd:desc>The TEI identifier of a person of the graph.</xd:desc>
+    <xd:desc>The TEI identifier of a person of the graph. In a table linked to the edition (graph with
+      @edition-div) it is made from the edition, so that it is unique in the edition and close to the mention in
+      the text: <xd:i>$id-prefix</xd:i> and the id of the persName (@corresp,
+      <xd:i>ft.per.div-03.00.p-02.01</xd:i>), for an item without persName the paragraph
+      (@paragraph, <xd:i>ft.div-03.00.p-29</xd:i>), for a box not in the edition the Visio shape
+      (<xd:i>ft.div-03.02.v-151</xd:i>). Otherwise the table and the shape (<xd:i>t3-p141</xd:i>).</xd:desc>
     <xd:param name="id">The id in the graph (<xd:i>s141</xd:i>).</xd:param>
-    <xd:return>The identifier (<xd:i>t3-p141</xd:i>).</xd:return>
+    <xd:return>The identifier.</xd:return>
   </xd:doc>
   <xd:doc xml:lang="cs">
-    <xd:desc>Identifikátor osoby grafu v TEI.</xd:desc>
+    <xd:desc>Identifikátor osoby grafu v TEI. V tabuli propojené s edicí (graf s @edition-div) se tvoří z edice,
+      aby byl v edici jedinečný a blízký zmínce v textu: <xd:i>$id-prefix</xd:i> a id elementu persName
+      (@corresp, <xd:i>ft.per.div-03.00.p-02.01</xd:i>), u položky bez persName odstavec (@paragraph,
+      <xd:i>ft.div-03.00.p-29</xd:i>), u rámečku, který v edici není, tvar z Visia
+      (<xd:i>ft.div-03.02.v-151</xd:i>). Jinak tabule a tvar (<xd:i>t3-p141</xd:i>).</xd:desc>
     <xd:param name="id">Id v grafu (<xd:i>s141</xd:i>).</xd:param>
-    <xd:return>Identifikátor (<xd:i>t3-p141</xd:i>).</xd:return>
+    <xd:return>Identifikátor.</xd:return>
   </xd:doc>
   <xsl:function name="ft:id" as="xs:string">
     <xsl:param name="id" as="xs:string" />
     <xsl:variable name="person" as="element(ft:person)?" select="$graph/ft:persons/ft:person[@id = $id]" />
-    <xsl:sequence select="$prefix || '-p' || ($person/@shape, $id)[1]" />
+    <xsl:variable name="shape" as="xs:string" select="string(($person/@shape, $id)[1])" />
+    <xsl:sequence select="
+        if (empty($edition-div)) then $prefix || '-p' || $shape
+        else if ($person/@corresp) then $id-prefix || '.' || $person/@corresp
+        else if ($person/@paragraph castable as xs:integer)
+          then $id-prefix || '.' || $edition-div || '.p-' || format-integer(xs:integer($person/@paragraph), '00')
+        else $id-prefix || '.' || $edition-div || '.v-' || $shape" />
   </xsl:function>
 
   <xd:doc xml:lang="en">

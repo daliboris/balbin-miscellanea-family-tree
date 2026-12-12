@@ -1,4 +1,4 @@
-<!-- source-version: 2026-12-12T18:35:00 -->
+<!-- source-version: 2026-12-12T21:50:00 -->
 # CLAUDE.md
 
 Tento soubor poskytuje pokyny pro Claude Code (claude.ai/code) při práci s kódem v tomto repozitáři.
@@ -15,8 +15,12 @@ historica Regni Bohemiae*, z Microsoft Visio (`.vsdx`) do:
 
 **Dohodnutý návrh je v `docs/design.md`** (pipeline, čtení VSDX, soubory `.relations.xml` doplňující vazby, které
 Visio nechává nevyřešené, kódování TEI, rozvržení SVG, etapy, rozhodnutí s daty): před implementací si ho
-přečtěte. Etapy 1 (VSDX → graf) a 2 (graf → TEI) jsou hotové; SVG a napojení na
-Jinks ještě nezačaly.
+přečtěte. Etapy 1 (VSDX → graf) a 2 (graf → TEI) jsou hotové, rámečky jsou propojené s textem edice (oddíl
+„Odkazy do textu edice“); SVG a napojení na Jinks ještě nezačaly.
+
+Tabule jsou součástí digitální edice spolu s odstavci, které je popisují (`miscellanea-decas-ii-liber-i-00-19`,
+s. 11–13, `div.03.00`–`div.03.02`; uživatel, 2026-12-12): rámeček má vlastní `xml:id` tvořené podle schématu
+edice (`ft.per.div-03.00.p-02.01`) a na jméno v textu odkazuje pomocí `@corresp`. Odkazy jsou v souborech vazeb.
 
 Požadavky na SVG (od uživatele, 2026-12-12): **nemusí** vypadat identicky (1:1) jako kresba ve Visiu nebo její
 export do PDF. Zachováno musí být: propojení mezi položkami (kdo je s kým spojen) a umístění položek na **stejné
@@ -28,8 +32,13 @@ které nastavuje uživatel pipeline.
 
 - `../local/family-tree/` (neverzováno) – `input/vsdx/*.vsdx` (zdroje ve Visiu, např.
   `M2_1_Tabule_I_02.vsdx`; `input/original/` uchovává originály s mezerami v názvech),
-  `input/relations/<název>.relations.xml` (nepovinné, zatím žádné není potřeba), `pdf/` (PDF podoby tabulí, `…_upr.pdf` = upravené verze; vizuální předloha pro SVG),
+  `input/relations/<název>.relations.xml` (odkazy do edice; další vazby zatím nejsou potřeba), `pdf/` (PDF
+  podoby tabulí, `…_upr.pdf` = upravené verze; vizuální předloha pro SVG),
   `output/graph/` (výsledky etapy 1), `output/tei/` (etapa 2). Výstupy patří sem, ne do repozitáře.
+- `../local/family-tree/compare/` – ruční párování rámečků s odstavci edice (`visio-edition.align.txt`, zdroj
+  odkazů) a dotazy vypisující rozdíly textů (`README.md`).
+- `../local/edition/text/output/tei/miscellanea-decas-ii-liber-i-00-19.xml` – TEI edice, proti kterému se odkazy
+  kontrolují (volba `edition`, skripty `-Edition`, `-NoEdition`).
 - Sesterské repozitáře (samostatné projekty s vlastním `CLAUDE.md`): `../balbin-miscellanea-edition` (pipeliny
   DOCX → TEI, XProc/XSLT), `../balbin-miscellanea-print` (TEI → InDesign IDML, XProc/XSLT),
   `../balbin-miscellanea-web-app` a `-web-data` (aplikace TEI Publisher/Jinks,
@@ -56,9 +65,9 @@ xmlcalabash src/run/vsdx-to-tei.xpl "include-filter=Tabule_II_"
   `<název>.graph.xml`, `<název>.svrl.xml`; s `debug-path` také `<název>.vsdx.xml` (části načtené z archivu);
   `vsdx-to-tei.xpl` navíc `<název>.xml` (TEI) a `<název>.svrl.xml` do `tei-directory`.
 - Parametry XSLT (tolerance v palcích) přes mapovou volbu `parameters`: `snap-tolerance` (0.1),
-  `row-tolerance` (0.2), `union-distance` (0.6); pro TEI `group-pattern` (`potomstvo`, text `personGrp`) a
-  `table-id` (odvozené z názvu souboru); skripty je mají jako `-SnapTolerance`, `-GroupPattern` atd. Znak `|`
-  v hodnotě rozbije `Morgana.bat` (viz `docs/gotchas.md`).
+  `row-tolerance` (0.2), `union-distance` (0.6); pro TEI `group-pattern` (`potomstvo`, text `personGrp`),
+  `table-id` (odvozené z názvu souboru) a `id-prefix` (`ft`, id propojené tabule); skripty je mají jako
+  `-SnapTolerance`, `-GroupPattern` atd. Znak `|` v hodnotě rozbije `Morgana.bat` (viz `docs/gotchas.md`).
 
 ## Testy
 
@@ -83,9 +92,9 @@ vstupní pipeliny v `src/run/` jen volají krok:
 
 1. `bft:read-vsdx` – `p:unarchive` souborů `visio/pages/*` a `visio/masters/*` (`.rels` vynuceně jako XML) do
    `ft:vsdx` s jedním `ft:part path="…"` pro každou část.
-2. `bft:vsdx-to-graph` – vloží nepovinné `ft:relations` do `ft:vsdx`, spustí `src/xslt/vsdx-to-graph.xsl`,
-   validuje pomocí `src/schematron/graph.sch` (invarianty: odkazy, generace; `assert-valid=false`, SVRL na portu
-   `report`).
+2. `bft:vsdx-to-graph` – vloží nepovinné `ft:relations` a oddíl edice (port `edition`, jako `ft:edition-text`)
+   do `ft:vsdx`, spustí `src/xslt/vsdx-to-graph.xsl`, validuje pomocí `src/schematron/graph.sch` (invarianty:
+   odkazy, generace; `assert-valid=false`, SVRL na portu `report`).
 3. `bft:graph-to-tei` – spustí `src/xslt/graph-to-tei.xsl` (graf → TEI jedné tabule), validuje pomocí
    `src/schematron/tei.sch` (SVRL na portu `report`).
 4. `bft:vsdx-directory-to-graph` – všechny `.vsdx` ve složce, vazby dohledané podle názvu, uloží výsledky,

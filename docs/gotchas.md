@@ -68,3 +68,20 @@ special to cmd (`| & < > ^ % " !`) in the XPath literal as `codepoints-to-string
   `match="/"` does not fire; `graph-to-tei.xsl` matches `/ft:graph` instead.
 - `tei.sch` has global `sch:let`s reading the document (`/tei:TEI/…`); XSpec evaluates them without a context
   item (XPDY0002) unless the test runs with `run-as="external"`. Schematron tests run with `xspec.bat -s`.
+
+## XProc: `collection()` in `p:variable` does not see a pipe
+
+`<p:variable select="exists(collection())" pipe="edition@step"/>` gives `false` even when documents arrive
+(Morgana 1.9 and Calabash 3.1, 2026-12-12). Count them with `p:count` and read `/c:result`. Also: after such a
+`p:count` the steps inside a following `p:when`/`p:otherwise` read its result as their default input, and a
+`p:choose` whose branches have no `p:output` has no result; name the document they should read by `pipe`.
+
+## Edition: ids are positional; translator notes inside paragraphs
+
+- The ids of the edition (`per.div-03.00.p-02.01`) are numbered by paragraph and by name: inserting a paragraph
+  or a `persName` into `div.03.0x` shifts them, and the links in the relations files go stale (reported as
+  `unknown-edition-id` only if the id disappears; a shifted id that still exists points to another name).
+  Recheck the pairing after editing these divs.
+- In the `tei/` version of the edition the translator's notes are inline `<note>` in the paragraph (in
+  `jinn-tap/` only `<anchor>`); their text contains dashes ("1588–1646"), which split a paragraph into parts when
+  dashes are used as separators. Leave notes out when splitting.

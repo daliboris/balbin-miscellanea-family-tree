@@ -41,3 +41,25 @@
   written to check such corrections too. All three tables give TEI valid against `tei_all` and without failed
   checks; Morgana 1.9 and Calabash 3.1 give equal documents (`deep-equal`). `vsdx-to-graph.xpl` behaves as
   before (no TEI without `tei-directory`).
+
+## 2026-12-12 – Links of the tree to the edition text
+
+- **Request:** the tables become part of the digital edition (`miscellanea-decas-ii-liber-i-00-19`, pp. 11–13)
+  together with the paragraphs describing them; ids must not collide with the edition and follow its scheme;
+  the name of a box keeps its own `xml:id` and refers to the name in the text by `@corresp`.
+- **What:**
+  - relations files: new elements `edition` (`@div`) and `link` (`@corresp` = id of a `persName`, or
+    `@paragraph`, or neither); the three files in `../local/family-tree/input/relations/` made from the hand
+    pairing in `../local/family-tree/compare/`;
+  - `vsdx-to-graph.xsl`: `ft:graph/@edition-div`, `ft:person/@corresp`/`@paragraph`, warnings for links not
+    agreeing with the edition, error `ft:duplicate-link`;
+  - library: port `edition` of `bft:vsdx-to-graph` (the div inserted as `ft:edition-text`), option `edition`
+    of the directory steps and the entry pipelines (default: the TEI of the edition in `../local/edition/`),
+    scripts `-Edition` / `-NoEdition` (`--edition` / `--no-edition`);
+  - `graph-to-tei.xsl`: in a linked table ids `ft.per.div-03.00.p-02.01` (+ `corresp`), `ft.div-03.01.p-14`,
+    `ft.div-03.02.v-151`, root `ft.div-03.00`; parameter `id-prefix`; unlinked tables keep `t1-p1`;
+  - `tei.sch`: `person-corresp`, `person-corresp-unique`; XSpec tests for all of it.
+- **Why / result:** the tree and the text can sit in one edition without duplicate ids, and each box points to
+  its mention in the text. All 113 boxes linked (108 names, 4 paragraphs, Barbora of Tabule III missing in the
+  edition); zero issues and failed checks, TEI valid against `tei_all`, Morgana = Calabash. Also fixed the
+  examples `'Tabule II_'` of `vsdx-to-graph` (file names now use underscores).

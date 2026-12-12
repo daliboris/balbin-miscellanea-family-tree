@@ -100,4 +100,52 @@
     </x:scenario>
   </x:scenario>
 
+  <x:scenario label="Links to the edition" xmlns:tei="http://www.tei-c.org/ns/1.0">
+    <!-- the edition div: head (1), p with Otec and Matka (2), p with Syn (3), p without persName (4) -->
+    <x:variable name="test:edition" as="element()*" select="*"><tei:div xml:id="div.01"><tei:head>Rodokmen</tei:head><tei:p><tei:persName xml:id="per.div-01.p-02.01">Otec, král</tei:persName> ψ <tei:persName xml:id="per.div-01.p-02.02">Matka</tei:persName></tei:p><tei:p><tei:persName xml:id="per.div-01.p-03.01">Syn</tei:persName>, nástupce</tei:p><tei:p>Vnuk a jeho potomstvo</tei:p></tei:div></x:variable>
+    <x:scenario label="links agreeing with the edition">
+      <x:variable name="test:relations" as="element()*" select="*">
+        <ft:edition div='div.01'/><ft:link shape='1' name='Otec, král' corresp='per.div-01.p-02.01'/><ft:link name='Matka' corresp='per.div-01.p-02.02'/><ft:link name='Syn' corresp='per.div-01.p-03.01'/><ft:link name='Vnuk' paragraph='4'/><ft:link shape='8' name='Anna'/></x:variable>
+      <x:context select="test:vsdx($test:relations, $test:edition)" />
+      <x:expect label="the graph names the div" test="string(/ft:graph/@edition-div)" select="'div.01'" />
+      <x:expect label="persons carry the persName id or the paragraph"
+        test="/ft:graph/ft:persons/ft:person[@shape = ('1', '6', '8')]/string-join((@shape, @corresp, @paragraph), ':')"
+        select="'1:per.div-01.p-02.01', '8', '6:4'" />
+      <x:expect label="only the box without a link is reported (besides the unlinked Annas)"
+        test="/ft:graph/ft:issues/ft:issue[@severity = 'warning']/string-join((@type, @persons), ' ')"
+        select="'unlinked-component s8', 'unlinked-component s9', 'unlinked-edition s9'" />
+    </x:scenario>
+    <x:scenario label="links not in the edition">
+      <x:variable name="test:relations" as="element()*" select="*">
+        <ft:edition div='div.01'/><ft:link shape='1' corresp='per.div-01.p-09.01'/><ft:link shape='2' corresp='per.div-01.p-09.01'/><ft:link name='Vnuk' paragraph='7'/></x:variable>
+      <x:context select="test:vsdx($test:relations, $test:edition)" />
+      <x:expect label="unknown id (twice), unknown paragraph, one id used twice"
+        test="/ft:graph/ft:issues/ft:issue[starts-with(@type, 'unknown-edition') or @type = 'duplicate-edition-id']/string(@type)"
+        select="'duplicate-edition-id', 'unknown-edition-id', 'unknown-edition-id', 'unknown-edition-paragraph'" />
+    </x:scenario>
+    <x:scenario label="without the edition text the ids are not checked">
+      <x:variable name="test:relations" as="element()*" select="*">
+        <ft:edition div='div.01'/><ft:link shape='1' corresp='per.div-01.p-09.01'/></x:variable>
+      <x:context select="test:vsdx($test:relations)" />
+      <x:expect label="no unknown-edition-id" test="empty(/ft:graph/ft:issues/ft:issue[starts-with(@type, 'unknown-edition')])" />
+      <x:expect label="the link is taken over" test="string(/ft:graph/ft:persons/ft:person[@shape = '1']/@corresp)" select="'per.div-01.p-09.01'" />
+    </x:scenario>
+    <x:scenario label="the edition has no such div">
+      <x:variable name="test:relations" as="element()*" select="*"><ft:edition div='div.02'/><ft:link shape='1' corresp='per.div-01.p-02.01'/></x:variable>
+      <x:context select="test:vsdx($test:relations, $test:edition)" />
+      <x:expect label="unknown-edition-div" test="/ft:graph/ft:issues/ft:issue/@type = 'unknown-edition-div'" />
+    </x:scenario>
+    <x:scenario label="links without the div">
+      <x:variable name="test:relations" as="element()*" select="*"><ft:link shape='1' corresp='per.div-01.p-02.01'/></x:variable>
+      <x:context select="test:vsdx($test:relations)" />
+      <x:expect label="missing-edition-div, no unlinked-edition"
+        test="/ft:graph/ft:issues/ft:issue[contains(@type, 'edition')]/string(@type)" select="'missing-edition-div'" />
+    </x:scenario>
+    <x:scenario label="a box with two links" catch="yes">
+      <x:variable name="test:relations" as="element()*" select="*"><ft:link shape='1' corresp='per.div-01.p-02.01'/><ft:link name='Otec, král' paragraph='2'/></x:variable>
+      <x:context select="test:vsdx($test:relations)" />
+      <x:expect label="ft:duplicate-link" test="local-name-from-QName($x:result?err?code)" select="'duplicate-link'" />
+    </x:scenario>
+  </x:scenario>
+
 </x:description>

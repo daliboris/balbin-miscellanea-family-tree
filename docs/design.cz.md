@@ -1,4 +1,4 @@
-<!-- source-version: 2026-12-12T18:35:00 -->
+<!-- source-version: 2026-12-12T21:50:00 -->
 # Návrh: rodokmeny z Visia → TEI → SVG
 
 Stav: dohodnuto s uživatelem 2026-12-12. Etapy 1 a 2 implementovány 2026-12-12 (viz `changes.md`); oddíly níže
@@ -74,11 +74,11 @@ jsou doplněny o to, co zjistily.
 
 ## Doplňující vazby: `<název>.relations.xml`
 
-Jeden nepovinný soubor na tabuli, pojmenovaný podle `.vsdx` (`M2_1_Tabule II_02.relations.xml`), ve složce
+Jeden nepovinný soubor na tabuli, pojmenovaný podle `.vsdx` (`M2_1_Tabule_II_02.relations.xml`), ve složce
 `../local/family-tree/input/relations/`. Jmenný prostor `https://www.daliboris.cz/ns/family-tree`.
 
 ```xml
-<relations xmlns="https://www.daliboris.cz/ns/family-tree" source="M2_1_Tabule II_02.vsdx">
+<relations xmlns="https://www.daliboris.cz/ns/family-tree" source="M2_1_Tabule_II_02.vsdx">
   <child name="Petr Lucemburský">
     <parent name="Ludvík Lucemburský"/>
     <parent name="Jana"/>
@@ -108,6 +108,35 @@ Jeden nepovinný soubor na tabuli, pojmenovaný podle `.vsdx` (`M2_1_Tabule II_0
   rozpory generací s texty a čísly tvarů, podle kterých se soubor vyplní.
 - Později (rozhodnutí uživatele, 2026-12-12): odkazy na rejstřík osob edice (`@ref`/`@key`), např.
   `<person name="…" ref="…"/>`.
+
+## Odkazy do textu edice
+
+Tabule jsou součástí digitální edice spolu s odstavci, které je popisují v `miscellanea-decas-ii-liber-i-00-19.xml`
+(s. 11–13: Tabule I–III = `div.03.00`–`div.03.02`). Rozhodnutí uživatele (2026-12-12): rámeček rodokmenu má
+**vlastní `xml:id`** a na jméno v textu odkazuje pomocí **`@corresp`**.
+
+- Odkazy jsou v souboru vazeb, vytvořené jednou z ručního párování
+  `../local/family-tree/compare/visio-edition.align.txt` (všech 113 rámečků: 108 jmen, 4 odstavce, 1 chybí):
+
+  ```xml
+  <edition div="div.03.01"/>
+  <link shape="1" name="Václav Otakar II." corresp="per.div-03.01.p-02.01"/>  <!-- persName rámečku -->
+  <link shape="100" name="Královské potomstvo Francie" paragraph="14"/>     <!-- odstavec bez persName -->
+  <link shape="151" name="Barbora"/>                                         <!-- v edici není -->
+  ```
+
+  `shape`/`name` určují rámeček jako jinde v souboru. persName rámečku je první jméno části odstavce, které
+  odpovídá (části oddělují `ψ`, `–` a `;`); odstavce se počítají jako v edici (`head` = 1).
+- Graf dostane `ft:graph/@edition-div` a `ft:person/@corresp` nebo `@paragraph`; rámeček se dvěma odkazy je
+  chyba (`ft:duplicate-link`).
+- Volba `edition` (vstupní pipeliny, skripty `-Edition`/`-NoEdition`) určuje TEI edice; její oddíl se vloží do
+  `ft:vsdx` jako `ft:edition-text` a odkazy se proti němu kontrolují: varování `unknown-edition-div`,
+  `unknown-edition-id` (není `persName` oddílu), `unknown-edition-paragraph`, `duplicate-edition-id`,
+  `unlinked-edition` (rámeček bez odkazu v propojené tabuli) a `missing-edition-div` (odkazy bez `edition`). Bez
+  edice (prázdná volba) se odkazy převezmou bez kontroly.
+- Id edice jsou poziční (`per.div-<oddíl>.p-<odstavec>.<číslo>`, tvoří je
+  `../balbin-miscellanea-edition/src/xslt/conversion/tei-add-xml-id.xsl`): změna odstavců nebo jmen oddílu je
+  změní a kontrola pak ohlásí odkazy, které je třeba opravit.
 
 ## TEI
 
@@ -143,14 +172,21 @@ Jeden nepovinný soubor na tabuli, pojmenovaný podle `.vsdx` (`M2_1_Tabule II_0
 - `<listRelation>` uvnitř rodokmenu: `<relation name="spouse" mutual="…"/>` (partneři zleva doprava),
   `<relation name="parent" active="…" passive="…"/>` (jeden pro každé dítě; rodiče zleva doprava); nejdřív
   manželství, pak původ, seřazené podle osob.
-- `xml:id` z tabule a čísla tvaru (např. `t3-p141`). Id tabule je `t` + římské číslo za `Tabule` v názvu souboru
-  (`M2_1_Tabule_III_02` → `t3`), nebo parametr XSLT `table-id`; kořen `TEI` nese id tabule, titul je
-  `Tabule III`. Bez čísla se použije název souboru.
+- `xml:id` tabule propojené s edicí (viz výše) vychází z edice, aby v ní bylo jedinečné: kořen `TEI`
+  `ft.div-03.00`, osoba `ft.` + id jejího persName s `corresp="#…"`
+  (`<person xml:id="ft.per.div-03.00.p-02.01" corresp="#per.div-03.00.p-02.01">`), položka bez persName odstavec
+  (`ft.div-03.01.p-14`), rámeček, který v edici chybí, tvar (`ft.div-03.02.v-151`). Za předponou zůstává celé id
+  edice, protože edice čísluje `per.` a `noble.` zvlášť (samotné přípony by se mohly opakovat). Předponu určuje
+  parametr XSLT `id-prefix` (výchozí `ft`).
+- `xml:id` nepropojené tabule: tabule a číslo tvaru (např. `t3-p141`). Id tabule je `t` + římské číslo za
+  `Tabule` v názvu souboru (`M2_1_Tabule_III_02` → `t3`), nebo parametr XSLT `table-id`; kořen `TEI` nese id
+  tabule. Bez čísla se použije název souboru. Titul je v obou případech `Tabule III`.
 - Řádky textu tvaru se zachovávají, oddělené `<lb/>` (často oddělují jméno od popisu: „Marie / dcera Františka,
   vévody z Nevers“).
 - `tei.sch` kontroluje: jeden rodokmen, generace číslované 1, 2, … popořadě a neprázdné, jedinečná id, jména,
   odkazy na osoby tabule, manžele v jedné generaci, rodiče v jedné generaci a dítě o jednu níž, nikdo není svým
-  rodičem, každá osoba je v nějaké vazbě, jen `spouse` a `parent`. Je určen i pro ručně opravené TEI (zdroj SVG).
+  rodičem, každá osoba je v nějaké vazbě, jen `spouse` a `parent`, `@corresp` je jeden ukazatel použitý jen jednou
+  osobou (zda v edici existuje, se kontroluje v grafu). Je určen i pro ručně opravené TEI (zdroj SVG).
 - Graf s více komponentami (nepropojená část, hlášená jako `unlinked-component`) má generace počítané po
   komponentách; jeho TEI by je smíchalo. Taková tabule nejdřív potřebuje `.relations.xml`.
 - **Text tvaru: rozdělit** na jméno a popis (`<persName>` + `<roleName>`/`<note>`; např. „Sv. Ludmila, dcera
@@ -181,3 +217,5 @@ Jeden nepovinný soubor na tabuli, pojmenovaný podle `.vsdx` (`M2_1_Tabule II_0
 3. SVG z TEI, vizuální porovnání s PDF.
 4. Napojení na Jinks.
 5. Později: dělení textu tvaru, odkazy na rejstřík osob.
+
+Odkazy rámečků do textu edice (`@corresp`, id podle edice) byly doplněny 2026-12-12.

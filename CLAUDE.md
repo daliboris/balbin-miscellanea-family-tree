@@ -14,8 +14,13 @@ Balbín, *Miscellanea historica Regni Bohemiae*, from Microsoft Visio (`.vsdx`) 
 
 **The agreed design is in `docs/design.md`** (pipeline, how the VSDX is read, the `.relations.xml` files that
 complete links Visio leaves unresolved, TEI encoding, SVG layout, stages, decisions with dates): read it before
-implementing. Stages 1 (VSDX → graph) and 2 (graph → TEI) are done; SVG and the Jinks integration are not
-started.
+implementing. Stages 1 (VSDX → graph) and 2 (graph → TEI) are done, the boxes are linked to the edition text
+(section "Links to the edition text"); SVG and the Jinks integration are not started.
+
+The tables are part of the digital edition together with the paragraphs describing them
+(`miscellanea-decas-ii-liber-i-00-19`, pp. 11–13, `div.03.00`–`div.03.02`; user, 2026-12-12): a box keeps its
+own `xml:id` built from the edition scheme (`ft.per.div-03.00.p-02.01`) and refers to the name in the text by
+`@corresp`. The links are in the relations files.
 
 Requirements for the SVG (from the user, 2026-12-12): it need **not** look identical (1:1) to the Visio drawing
 or its PDF export. What must be kept: the connections between the items (who is linked to whom) and the
@@ -27,8 +32,13 @@ styling are computed anew; font and sizes are options set by the user of the pip
 
 - `../local/family-tree/` (not versioned) – `input/vsdx/*.vsdx` (the Visio sources, e.g.
   `M2_1_Tabule_I_02.vsdx`; `input/original/` keeps the originals named with spaces),
-  `input/relations/<name>.relations.xml` (optional, none needed so far), `pdf/` (PDF renderings of the tables, `…_upr.pdf` = edited versions; visual reference for the SVG),
+  `input/relations/<name>.relations.xml` (links to the edition; no extra relations needed so far), `pdf/` (PDF
+  renderings of the tables, `…_upr.pdf` = edited versions; visual reference for the SVG),
   `output/graph/` (results of stage 1), `output/tei/` (stage 2). Outputs go there, not into the repository.
+- `../local/family-tree/compare/` – the hand pairing of boxes and paragraphs of the edition
+  (`visio-edition.align.txt`, source of the links) and queries listing the differences of the texts (`README.md`).
+- `../local/edition/text/output/tei/miscellanea-decas-ii-liber-i-00-19.xml` – the TEI of the edition the links are
+  checked against (option `edition`, scripts `-Edition`, `-NoEdition`).
 - Sibling repositories (separate projects with their own `CLAUDE.md`): `../balbin-miscellanea-edition` (DOCX →
   TEI pipelines, XProc/XSLT), `../balbin-miscellanea-print` (TEI → InDesign IDML, XProc/XSLT),
   `../balbin-miscellanea-web-app` and `-web-data` (the TEI Publisher/Jinks app,
@@ -56,8 +66,9 @@ xmlcalabash src/run/vsdx-to-tei.xpl "include-filter=Tabule_II_"
   `vsdx-to-tei.xpl` also `<name>.xml` (TEI) and `<name>.svrl.xml` in `tei-directory`.
 - XSLT parameters (tolerances in inches) via the map option `parameters`: `snap-tolerance` (0.1),
   `row-tolerance` (0.2), `union-distance` (0.6); for the TEI `group-pattern` (`potomstvo`, the text of a
-  `personGrp`) and `table-id` (derived from the file name); the scripts have them as `-SnapTolerance`,
-  `-GroupPattern` etc. A `|` in a value breaks `Morgana.bat` (see `docs/gotchas.md`).
+  `personGrp`), `table-id` (derived from the file name) and `id-prefix` (`ft`, ids of a linked table); the
+  scripts have them as `-SnapTolerance`, `-GroupPattern` etc. A `|` in a value breaks `Morgana.bat` (see
+  `docs/gotchas.md`).
 
 ## Tests
 
@@ -82,9 +93,10 @@ entry pipelines in `src/run/` only call a step:
 
 1. `bft:read-vsdx` – `p:unarchive` of `visio/pages/*` and `visio/masters/*` (`.rels` forced to XML) into
    `ft:vsdx` with one `ft:part path="…"` per part.
-2. `bft:vsdx-to-graph` – inserts the optional `ft:relations` into `ft:vsdx`, runs `src/xslt/vsdx-to-graph.xsl`,
-   validates with `src/schematron/graph.sch` (invariants: references, generations; `assert-valid=false`,
-   SVRL on port `report`).
+2. `bft:vsdx-to-graph` – inserts the optional `ft:relations` and the div of the edition (port `edition`, as
+   `ft:edition-text`) into `ft:vsdx`, runs `src/xslt/vsdx-to-graph.xsl`, validates with
+   `src/schematron/graph.sch` (invariants: references, generations; `assert-valid=false`, SVRL on port
+   `report`).
 3. `bft:graph-to-tei` – runs `src/xslt/graph-to-tei.xsl` (graph → TEI of one table), validates with
    `src/schematron/tei.sch` (SVRL on port `report`).
 4. `bft:vsdx-directory-to-graph` – all `.vsdx` of a folder, relations looked up by name, stores the results,

@@ -5,11 +5,12 @@
     EN: Checks a TEI document made by xslt/graph-to-tei.xsl (or corrected by hand): the generations
         (listPerson type="generation", numbered 1, 2, …) agree with the relations (spouses in one generation,
         a child one generation below its parents), the pointers of the relations refer to persons of the table,
-        every person takes part in a relation. The structure itself is checked by tei_all.
+        every person takes part in a relation, a link to the edition text (@corresp) is one pointer used by
+        one person only. The structure itself is checked by tei_all.
     CS: Kontroluje dokument TEI z xslt/graph-to-tei.xsl (nebo ručně opravený): generace (listPerson
         type="generation", číslované 1, 2, …) odpovídají vazbám (manželé v jedné generaci, dítě o generaci níž než
-        rodiče), odkazy vazeb míří na osoby tabule, každá osoba je v nějaké vazbě. Samotnou strukturu kontroluje
-        tei_all.
+        rodiče), odkazy vazeb míří na osoby tabule, každá osoba je v nějaké vazbě, odkaz do textu edice
+        (@corresp) je jeden ukazatel použitý jen jednou osobou. Samotnou strukturu kontroluje tei_all.
   -->
   <sch:ns prefix="tei" uri="http://www.tei-c.org/ns/1.0" />
   <sch:ns prefix="xs" uri="http://www.w3.org/2001/XMLSchema" />
@@ -48,6 +49,11 @@
         name.</sch:assert>
       <sch:assert id="person-related" test="count($items) lt 2 or ('#' || @xml:id) = $related">Person <sch:value-of select="@xml:id" />
         (<sch:value-of select="normalize-space(tei:persName)" />) takes part in no relation.</sch:assert>
+      <sch:assert id="person-corresp" test="empty(@corresp) or matches(@corresp, '^#[^\s#]+$')">Person
+        <sch:value-of select="@xml:id" /> refers to the edition by @corresp="<sch:value-of select="@corresp" />";
+        expected one pointer to a persName of the edition text (#per.…).</sch:assert>
+      <sch:assert id="person-corresp-unique" test="empty(@corresp) or count($items[@corresp = current()/@corresp]) = 1"
+        >Several persons refer to the same persName of the edition: <sch:value-of select="@corresp" />.</sch:assert>
     </sch:rule>
   </sch:pattern>
 

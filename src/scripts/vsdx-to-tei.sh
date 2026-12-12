@@ -31,6 +31,10 @@ Usage: src/scripts/vsdx-to-tei.sh [options]
                              parents' marriage line (default 0.6)
   --group-pattern REGEX      regular expression (case ignored) of the text of a collective item, encoded as
                              personGrp (default: potomstvo)
+  --edition FILE             TEI of the edition, against which the links of the boxes to the edition
+                             (link in the relations files) are checked (default of the pipeline:
+                             ../../../local/edition/text/output/tei/miscellanea-decas-ii-liber-i-00-19.xml)
+  --no-edition               do not read the edition: the links are taken over without being checked
   --debug-path DIR           folder for intermediate results (the parts read from each .vsdx as
                              <name>.vsdx.xml); none by default
   --processor NAME           morgana (default) or calabash
@@ -39,6 +43,7 @@ Usage: src/scripts/vsdx-to-tei.sh [options]
 Examples:
   src/scripts/vsdx-to-tei.sh
   src/scripts/vsdx-to-tei.sh --include-filter 'Tabule_II_' --processor calabash
+  src/scripts/vsdx-to-tei.sh --no-edition
   src/scripts/vsdx-to-tei.sh --tei-directory ../../../local/family-tree/output/tei-test \
     --group-pattern 'potomstvo|knížata'
 USAGE
@@ -69,7 +74,8 @@ literal() {
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help|'-?') usage; exit 0 ;;
-    --input-directory|--relations-directory|--graph-directory|--tei-directory|--include-filter|--debug-path|--snap-tolerance|--row-tolerance|--union-distance|--group-pattern|--processor)
+    --no-edition) add edition ''; shift; continue ;;
+    --input-directory|--relations-directory|--graph-directory|--tei-directory|--include-filter|--debug-path|--edition|--snap-tolerance|--row-tolerance|--union-distance|--group-pattern|--processor)
       [ $# -ge 2 ] || { usage >&2; exit 2; }
       case "$1" in
         --snap-tolerance|--row-tolerance|--union-distance) number "${1#--}" "$2" ;;
