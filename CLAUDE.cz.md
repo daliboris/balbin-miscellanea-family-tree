@@ -1,4 +1,4 @@
-<!-- source-version: 2026-12-12T15:27:19 -->
+<!-- source-version: 2026-12-12T16:28:18 -->
 # CLAUDE.md
 
 Tento soubor poskytuje pokyny pro Claude Code (claude.ai/code) při práci s kódem v tomto repozitáři.
@@ -8,20 +8,20 @@ Tento soubor poskytuje pokyny pro Claude Code (claude.ai/code) při práci s kó
 Konverze rodokmenů (genealogických tabulí, „Tabule I–III“) digitální edice Bohuslava Balbína, *Miscellanea
 historica Regni Bohemiae*, z Microsoft Visio (`.vsdx`) do:
 
-1. **SVG**, které půjde zobrazit v aplikaci edice v Jinks (TEI Publisher)
-   (`../balbin-miscellanea-web-app`, data v `../balbin-miscellanea-web-data`);
-2. **TEI** (souběžně, experimentálně), nejspíš s elementem `<tree>`
-   (https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-tree.html) a jeho `<root>`, `<iNode>`, `<leaf>`
-   (`@parent`, `@children`, `@value` pro uspořádané stromy); alternativou jsou vnořené `<eTree>`/`<eLeaf>`.
+1. **TEI**, jeden samostatný dokument pro každou tabuli: osoby po generacích (`listPerson`) a jejich vztahy
+   (`listRelation`); žádný `<tree>`;
+2. **SVG** generované z tohoto TEI, samostatný soubor zobrazovaný v aplikaci edice v Jinks (TEI Publisher)
+   (`../balbin-miscellanea-web-app`, data v `../balbin-miscellanea-web-data`).
 
-Repozitář vznikl 2026-12-12 a zatím neobsahuje žádný kód; tento soubor popisuje zamýšlené uspořádání převzaté ze
-sesterských repozitářů. Aktualizujte ho, jakmile vznikne první pipeline.
+Repozitář vznikl 2026-12-12 a zatím neobsahuje žádný kód. **Dohodnutý návrh je v `docs/design.md`** (pipeline,
+čtení VSDX, soubory `.relations.xml` doplňující vazby, které Visio nechává nevyřešené, kódování TEI, rozvržení
+SVG, etapy, rozhodnutí s daty): před implementací si ho přečtěte. Aktualizujte tento soubor, jakmile vznikne
+první pipeline.
 
 Požadavky na SVG (od uživatele, 2026-12-12): **nemusí** vypadat identicky (1:1) jako kresba ve Visiu nebo její
 export do PDF. Zachováno musí být: propojení mezi položkami (kdo je s kým spojen) a umístění položek na **stejné
-úrovni** (osoby na jednom řádku/v jedné generaci ve Visiu zůstanou v SVG na jedné úrovni). Rozvržení, velikosti a
-styl lze tedy spočítat nově, místo aby se kopírovala geometrie z Visia; souřadnice z Visia slouží k odvození
-úrovní a pořadí v rámci úrovně.
+úrovni**. Úroveň je generace spočítaná z vazeb (manželé na jedné úrovni, děti o úroveň níž); souřadnice z Visia
+dávají jen pořadí v rámci úrovně. Rozvržení, velikosti a styl se počítají znovu.
 
 ## Uspořádání mimo repozitář
 

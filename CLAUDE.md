@@ -7,20 +7,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Conversion of the family trees (genealogical tables, "Tabule I–III") of the digital edition of Bohuslav
 Balbín, *Miscellanea historica Regni Bohemiae*, from Microsoft Visio (`.vsdx`) into:
 
-1. **SVG** that can be displayed in the Jinks (TEI Publisher) app of the edition
-   (`../balbin-miscellanea-web-app`, data in `../balbin-miscellanea-web-data`);
-2. **TEI** (in parallel, experimental), most likely with the element `<tree>`
-   (https://tei-c.org/release/doc/tei-p5-doc/en/html/ref-tree.html) and its `<root>`, `<iNode>`, `<leaf>`
-   (`@parent`, `@children`, `@value` for ordered trees), `<eTree>`/`<eLeaf>` being the embedded alternative.
+1. **TEI**, one standalone document per table: persons by generation (`listPerson`) and their relations
+   (`listRelation`); no `<tree>`;
+2. **SVG** generated from that TEI, a standalone file displayed in the Jinks (TEI Publisher) app of the edition
+   (`../balbin-miscellanea-web-app`, data in `../balbin-miscellanea-web-data`).
 
-The repository was created on 2026-12-12 and holds no code yet; this file states the intended setup taken over
-from the sibling repositories. Update it once the first pipeline exists.
+The repository was created on 2026-12-12 and holds no code yet. **The agreed design is in `docs/design.md`**
+(pipeline, how the VSDX is read, the `.relations.xml` files that complete links Visio leaves unresolved, TEI
+encoding, SVG layout, stages, decisions with dates): read it before implementing. Update this file once the
+first pipeline exists.
 
 Requirements for the SVG (from the user, 2026-12-12): it need **not** look identical (1:1) to the Visio drawing
 or its PDF export. What must be kept: the connections between the items (who is linked to whom) and the
-placement of items on the **same level** (persons on one row/generation in Visio stay on one level in the SVG).
-Layout, sizes and styling may therefore be computed anew rather than copied from the Visio geometry; the Visio
-coordinates serve to derive the levels and the order within a level.
+placement of items on the **same level**. A level is a generation computed from the relations (spouses on one
+level, children one below); the Visio coordinates give only the order within a level. Layout, sizes and
+styling are computed anew.
 
 ## Layout outside the repository
 
