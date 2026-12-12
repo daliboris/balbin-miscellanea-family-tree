@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EN: A minimal graph in the form made by xslt/vsdx-to-graph.xsl, for the tests of xslt/graph-to-tei.xsl.
+      Generation 0: 1 "Otec, král" and 2 "Matka", married (u1, partners listed right to left). Generation 1:
+      their son 4 "Syn / nástupce" (two lines) and his wife 5 "Snacha" left of him (u2). Generation 2: 6 "Vnuk",
+      child of 4 and 5, and 7 "Královské potomstvo", child of 4 alone. The persons are not in document order;
+      the source name "Tabule IV" gives the identifier t4.
+  CS: Minimální graf v podobě z xslt/vsdx-to-graph.xsl pro testy xslt/graph-to-tei.xsl.
+      Generace 0: 1 „Otec, král“ a 2 „Matka“, sezdaní (u1, partneři uvedení zprava doleva). Generace 1: jejich
+      syn 4 „Syn / nástupce“ (dva řádky) a jeho žena 5 „Snacha“ vlevo od něj (u2). Generace 2: 6 „Vnuk“, dítě 4
+      a 5, a 7 „Královské potomstvo“, dítě samotného 4. Osoby nejsou v pořadí dokumentu; název zdroje
+      „Tabule IV“ dává identifikátor t4.
+-->
+<ft:graph xmlns:ft="https://www.daliboris.cz/ns/family-tree" source="M2_1_Tabule_IV_02.vsdx" page-width="12"
+  page-height="11" generations="3" components="1">
+  <ft:persons>
+    <ft:person id="s7" shape="7" generation="2" component="1" left="5" right="7" bottom="7" top="7.3">
+      <ft:line>Královské potomstvo</ft:line>
+    </ft:person>
+    <ft:person id="s1" shape="1" generation="0" component="1" left="1" right="3" bottom="10" top="10.3">
+      <ft:line>Otec, král</ft:line>
+    </ft:person>
+    <ft:person id="s2" shape="2" generation="0" component="1" left="4" right="6" bottom="10" top="10.3">
+      <ft:line>Matka</ft:line>
+    </ft:person>
+    <ft:person id="s4" shape="4" generation="1" component="1" left="3" right="5" bottom="8.85" top="9.15">
+      <ft:line>Syn</ft:line>
+      <ft:line>nástupce</ft:line>
+    </ft:person>
+    <ft:person id="s5" shape="5" generation="1" component="1" left="0.5" right="2.5" bottom="8.85" top="9.15">
+      <ft:line>Snacha</ft:line>
+    </ft:person>
+    <ft:person id="s6" shape="6" generation="2" component="1" left="1" right="3" bottom="7" top="7.3">
+      <ft:line>Vnuk</ft:line>
+    </ft:person>
+  </ft:persons>
+  <ft:unions>
+    <ft:union id="u2" partners="s4 s5" method="glued" connector="8" />
+    <ft:union id="u1" partners="s2 s1" method="glued" connector="3" />
+  </ft:unions>
+  <ft:descents>
+    <ft:descent child="s7" parents="s4" method="glued" connector="10" />
+    <ft:descent child="s6" parents="s4 s5" method="geometric" connector="9" distance="0.1" />
+    <ft:descent child="s4" parents="s1 s2" method="geometric" connector="5" distance="0.15" />
+  </ft:descents>
+  <ft:issues />
+</ft:graph>

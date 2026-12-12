@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EN: Tests of schematron/tei.sch: the valid data/mini.tei.xml and small invalid trees (without a header, which
+      the Schematron does not check).
+  CS: Testy schematron/tei.sch: platný data/mini.tei.xml a malé neplatné rodokmeny (bez hlavičky, kterou
+      Schematron nekontroluje).
+-->
+<x:description xmlns:x="http://www.jenitennison.com/xslt/xspec"
+  xmlns="http://www.tei-c.org/ns/1.0"
+  schematron="../schematron/tei.sch"
+  run-as="external">
+
+  <x:scenario label="The TEI made from the minimal graph">
+    <x:context href="data/mini.tei.xml" />
+    <x:expect-valid />
+  </x:scenario>
+
+  <x:scenario label="Child not one generation below its parents">
+    <x:context>
+      <TEI><text><body><listPerson type="family-tree">
+        <listPerson type="generation" n="1"><person xml:id="a"><persName>A</persName></person></listPerson>
+        <listPerson type="generation" n="2"><person xml:id="b"><persName>B</persName></person></listPerson>
+        <listPerson type="generation" n="3"><person xml:id="c"><persName>C</persName></person></listPerson>
+        <listRelation>
+          <relation name="parent" active="#a" passive="#b" />
+          <relation name="parent" active="#a" passive="#c" />
+        </listRelation>
+      </listPerson></body></text></TEI>
+    </x:context>
+    <x:expect-assert id="child-generation" count="1" />
+    <x:expect-not-assert id="parents-generation" />
+  </x:scenario>
+
+  <x:scenario label="Spouses in different generations; parents in different generations">
+    <x:context>
+      <TEI><text><body><listPerson type="family-tree">
+        <listPerson type="generation" n="1"><person xml:id="a"><persName>A</persName></person></listPerson>
+        <listPerson type="generation" n="2"><person xml:id="b"><persName>B</persName></person><person
+            xml:id="c"><persName>C</persName></person></listPerson>
+        <listRelation>
+          <relation name="spouse" mutual="#a #b" />
+          <relation name="parent" active="#a #b" passive="#c" />
+        </listRelation>
+      </listPerson></body></text></TEI>
+    </x:context>
+    <x:expect-assert id="spouse-generation" />
+    <x:expect-assert id="parents-generation" />
+  </x:scenario>
+
+  <x:scenario label="Pointer to no person, person without a relation">
+    <x:context>
+      <TEI><text><body><listPerson type="family-tree">
+        <listPerson type="generation" n="1"><person xml:id="a"><persName>A</persName></person><person
+            xml:id="d"><persName>D</persName></person></listPerson>
+        <listPerson type="generation" n="2"><person xml:id="b"><persName>B</persName></person></listPerson>
+        <listRelation>
+          <relation name="parent" active="#a x" passive="#b" />
+        </listRelation>
+      </listPerson></body></text></TEI>
+    </x:context>
+    <x:expect-assert id="pointer-known" count="1" />
+    <x:expect-assert id="person-related" count="1" location="//*:person[@xml:id = 'd']" />
+  </x:scenario>
+
+  <x:scenario label="Generations not numbered in order, duplicate identifier">
+    <x:context>
+      <TEI><text><body><listPerson type="family-tree">
+        <listPerson type="generation" n="1"><person xml:id="a"><persName>A</persName></person></listPerson>
+        <listPerson type="generation" n="3"><person xml:id="b"><persName>B</persName></person><person
+            xml:id="b"><persName>B2</persName></person></listPerson>
+        <listRelation>
+          <relation name="parent" active="#a" passive="#b" />
+        </listRelation>
+      </listPerson></body></text></TEI>
+    </x:context>
+    <x:expect-assert id="generation-number" count="1" />
+    <x:expect-assert id="person-id-unique" count="2" />
+  </x:scenario>
+
+  <x:scenario label="Own parent, malformed spouse relation, unknown relation">
+    <x:context>
+      <TEI><text><body><listPerson type="family-tree">
+        <listPerson type="generation" n="1"><person xml:id="a"><persName>A</persName></person></listPerson>
+        <listRelation>
+          <relation name="parent" active="#a" passive="#a" />
+          <relation name="spouse" mutual="#a" />
+          <relation name="sibling" mutual="#a #a" />
+        </listRelation>
+      </listPerson></body></text></TEI>
+    </x:context>
+    <x:expect-assert id="parent-self" />
+    <x:expect-assert id="spouse-form" />
+    <x:expect-assert id="relation-name" />
+  </x:scenario>
+
+  <x:scenario label="No family tree in the body">
+    <x:context>
+      <TEI><text><body><p>Nic.</p></body></text></TEI>
+    </x:context>
+    <x:expect-assert id="one-tree" />
+  </x:scenario>
+
+</x:description>

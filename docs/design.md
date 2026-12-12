@@ -1,7 +1,7 @@
 # Design: Visio family trees → TEI → SVG
 
-Status: agreed with the user on 2026-12-12. Stage 1 implemented on 2026-12-12 (see `changes.md`); the sections
-below are updated with what it found.
+Status: agreed with the user on 2026-12-12. Stages 1 and 2 implemented on 2026-12-12 (see `changes.md`); the
+sections below are updated with what they found.
 
 ## Pipeline
 
@@ -20,17 +20,20 @@ below are updated with what it found.
   because the SVG is generated from it.
 - Everything in XProc 3.x with XSLT/XQuery/Schematron (see `CLAUDE.md`).
 
-## Planned layout
+## Layout
 
 - `src/xproc/family-tree-xpc-lib.xpl` – library, steps `bft:*`;
-- `src/run/vsdx-to-graph.xpl` (stage 1), `src/run/vsdx-to-tei.xpl`, `src/run/tei-to-svg.xpl` (and possibly one
-  running all) – entry pipelines;
-- `src/xslt/` – `vsdx-to-graph.xsl`, `graph-to-tei.xsl`, `tei-to-svg.xsl`;
-- `src/schematron/` – checks of the graph (`graph.sch`) and of the TEI; errors in a `.relations.xml` file are
-  raised by `vsdx-to-graph.xsl` (unknown or ambiguous name, shape and name not agreeing);
+- `src/run/vsdx-to-graph.xpl` (stage 1), `src/run/vsdx-to-tei.xpl` (stage 2: VSDX → graph → TEI in one run),
+  `src/run/tei-to-svg.xpl` (planned) – entry pipelines;
+- `src/xslt/` – `vsdx-to-graph.xsl`, `graph-to-tei.xsl`, `tei-to-svg.xsl` (planned);
+- `src/schematron/` – checks of the graph (`graph.sch`) and of the TEI (`tei.sch`); errors in a
+  `.relations.xml` file are raised by `vsdx-to-graph.xsl` (unknown or ambiguous name, shape and name not
+  agreeing);
 - `src/scripts/` – `.ps1` + `.sh` launchers;
-- `src/tests/` – XSpec on a small hand-made drawing (`data/mini.vsdx.xml`).
-- Outputs: `../local/family-tree/output/{graph,tei,svg}`; reports of unresolved links there too.
+- `src/tests/` – XSpec on a small hand-made drawing (`data/mini.vsdx.xml`), graph (`data/mini.graph.xml`) and
+  TEI (`data/mini.tei.xml`).
+- Outputs: `../local/family-tree/output/{graph,tei,svg}`; reports of unresolved links there too. In `tei/`:
+  `<name>.xml` (the TEI) and `<name>.svrl.xml` (its Schematron report).
 
 ## Reading the VSDX (observed in Tabule I–III, 2026-12-12)
 
@@ -110,13 +113,48 @@ One optional file per table, named after the `.vsdx` (`M2_1_Tabule II_02.relatio
 
 ## TEI
 
-- **One standalone TEI document per table** (user's decision, 2026-12-12).
-- Generations as nested `<listPerson type="generation" n="…">`; the order of `<person>` is the order from left
-  to right. Collective items ("Královské potomstvo Francie", "císařské potomstvo") are `<personGrp>`.
-- `<listRelation>`: `<relation name="spouse" mutual="…"/>`, `<relation name="parent" active="…" passive="…"/>`.
-- `xml:id` from the table and the shape id (e.g. `t3-p141`).
-- A Schematron checks the consistency of the generations with the relations (child = parent + 1, spouses on
-  one level).
+- **One standalone TEI document per table** (user's decision, 2026-12-12), made from the graph by
+  `graph-to-tei.xsl` (step `bft:graph-to-tei`). Valid against `tei_all` (checked 2026-12-12 with the schema of
+  oXygen 29; the pipeline does not validate against it).
+
+  ```xml
+  <TEI xml:id="t2">
+    <teiHeader>…title "Tabule II", the source .vsdx in sourceDesc…</teiHeader>
+    <text xml:lang="cs"><body>
+      <listPerson type="family-tree">
+        <listPerson type="generation" n="1">
+          <person xml:id="t2-p1"><persName>Václav Otakar II.<lb/>český král, z krve sv. Ludmily</persName></person>
+          …
+        </listPerson>
+        …
+        <listRelation>
+          <relation name="spouse" mutual="#t2-p1 #t2-p2"/>
+          <relation name="parent" active="#t2-p1 #t2-p2" passive="#t2-p57"/>
+        </listRelation>
+      </listPerson>
+    </body></text>
+  </TEI>
+  ```
+
+- The tree is in `text/body` (not `standOff`), so that the document has a body to display.
+- Generations as nested `<listPerson type="generation" n="…">`, **numbered from 1** (the oldest; the graph
+  counts from 0); the order of `<person>` is the order from left to right (Visio left edge).
+- Collective items ("Královské potomstvo Francie", "císařské potomstvo", "Potomstvo rodu Condé…") are
+  `<personGrp>`: the text matches the XSLT parameter `group-pattern` (default `potomstvo`, case ignored).
+- `<listRelation>` inside the tree: `<relation name="spouse" mutual="…"/>` (partners from left to right),
+  `<relation name="parent" active="…" passive="…"/>` (one per child; parents from left to right); spouses first,
+  then descents, ordered by the persons.
+- `xml:id` from the table and the shape id (e.g. `t3-p141`). The table id is `t` + the Roman number after
+  `Tabule` in the file name (`M2_1_Tabule_III_02` → `t3`), or the XSLT parameter `table-id`; the root `TEI`
+  has the table id, the title is `Tabule III`. Without a number the file name is used.
+- The lines of the shape text are kept, separated by `<lb/>` (they often separate the name from the
+  description: "Marie / dcera Františka, vévody z Nevers").
+- `tei.sch` checks: one tree, generations numbered 1, 2, … in order and not empty, unique ids, names, pointers
+  referring to persons of the table, spouses in one generation, parents in one generation and the child one
+  below, no own parent, every person in a relation, only `spouse` and `parent`. It is meant also for a TEI
+  corrected by hand (the source of the SVG).
+- A graph with more than one component (an unlinked part, reported as `unlinked-component`) has generations
+  counted per component; its TEI would mix them. Such a table needs `.relations.xml` first.
 - **Text of a shape: to be split** into the name and the description (`<persName>` + `<roleName>`/`<note>`;
   e.g. "Sv. Ludmila, dcera Slavibora a Lidoslavy", "Jan, český král"). The user insists it is not forgotten
   (2026-12-12). Splitting by the first comma is not reliable, the rules are to be worked out on the data; until
@@ -140,7 +178,7 @@ One optional file per table, named after the `.vsdx` (`M2_1_Tabule II_02.relatio
 ## Stages
 
 1. Reading the VSDX, the graph, the report of unresolved links, `.relations.xml` (done 2026-12-12).
-2. TEI (incl. Schematron).
+2. TEI (incl. Schematron) (done 2026-12-12).
 3. SVG from TEI, compared visually with the PDFs.
 4. Integration into Jinks.
 5. Later: splitting of the shape text, links to the person register.

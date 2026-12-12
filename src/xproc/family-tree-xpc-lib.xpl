@@ -9,9 +9,9 @@
 
   <p:documentation>
     <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">Steps converting the Visio family trees of the
-      Miscellanea (VSDX) into a family tree graph; later into TEI and SVG (see docs/design.md).</p>
+      Miscellanea (VSDX) into a family tree graph and into TEI; later into SVG (see docs/design.md).</p>
     <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs">Kroky převádějící rodokmeny Miscellaneí z Visia (VSDX)
-      na graf rodokmenu; později do TEI a SVG (viz docs/design.md).</p>
+      na graf rodokmenu a do TEI; později do SVG (viz docs/design.md).</p>
   </p:documentation>
 
   <p:declare-step type="bft:read-vsdx">
@@ -89,25 +89,57 @@
     </p:validate-with-schematron>
   </p:declare-step>
 
+  <p:declare-step type="bft:graph-to-tei" name="graph-to-tei">
+    <p:documentation>
+      <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">Turns a family tree graph (<code>ft:graph</code>
+        from <code>bft:vsdx-to-graph</code>) into a standalone TEI document of the table (see
+        <code>xslt/graph-to-tei.xsl</code>) and checks it with <code>schematron/tei.sch</code>. Port
+        <code>report</code>: the SVRL report of the check. The XSLT parameters <code>table-id</code> and
+        <code>group-pattern</code> are taken from <code>parameters</code>.</p>
+      <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs">Převede graf rodokmenu (<code>ft:graph</code> z
+        <code>bft:vsdx-to-graph</code>) na samostatný dokument TEI tabule (viz <code>xslt/graph-to-tei.xsl</code>)
+        a zkontroluje ho pomocí <code>schematron/tei.sch</code>. Port <code>report</code>: zpráva SVRL z kontroly.
+        Parametry XSLT <code>table-id</code> a <code>group-pattern</code> se berou z
+        <code>parameters</code>.</p>
+    </p:documentation>
+    <p:input port="source" primary="true" />
+    <p:output port="result" primary="true" pipe="result@validate" />
+    <p:output port="report" pipe="report@validate" />
+    <p:option name="parameters" as="map(xs:QName, item()*)?" />
+
+    <p:xslt>
+      <p:with-input port="stylesheet" href="../xslt/graph-to-tei.xsl" />
+      <p:with-option name="parameters" select="($parameters, map{})[1]" />
+    </p:xslt>
+    <p:validate-with-schematron name="validate" assert-valid="false">
+      <p:with-input port="schema" href="../schematron/tei.sch" />
+    </p:validate-with-schematron>
+  </p:declare-step>
+
   <p:declare-step type="bft:vsdx-directory-to-graph">
     <p:documentation>
       <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">Converts every VSDX file of a folder into a graph
         (<code>bft:read-vsdx</code>, <code>bft:vsdx-to-graph</code>). The relations of
         <code>&lt;name&gt;.vsdx</code> are read from <code>&lt;name&gt;.relations.xml</code> in
         <code>relations-directory</code> if it exists. Stores <code>&lt;name&gt;.graph.xml</code> and the
-        SVRL report <code>&lt;name&gt;.svrl.xml</code> in <code>output-directory</code>; the result is a summary
-        (<code>ft:summary</code>) with the issues and failed checks of each file.</p>
+        SVRL report <code>&lt;name&gt;.svrl.xml</code> in <code>output-directory</code>. With
+        <code>tei-directory</code> it also makes the TEI (<code>bft:graph-to-tei</code>) and stores
+        <code>&lt;name&gt;.xml</code> and its SVRL report <code>&lt;name&gt;.svrl.xml</code> there. The result is
+        a summary (<code>ft:summary</code>) with the issues and failed checks of each file.</p>
       <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs">Převede každý soubor VSDX ve složce na graf
         (<code>bft:read-vsdx</code>, <code>bft:vsdx-to-graph</code>). Vazby k <code>&lt;název&gt;.vsdx</code>
         načte ze souboru <code>&lt;název&gt;.relations.xml</code> ve složce <code>relations-directory</code>,
         pokud existuje. Do <code>output-directory</code> uloží <code>&lt;název&gt;.graph.xml</code> a zprávu SVRL
-        <code>&lt;název&gt;.svrl.xml</code>; výsledkem je přehled (<code>ft:summary</code>) s problémy a
+        <code>&lt;název&gt;.svrl.xml</code>. S <code>tei-directory</code> vytvoří i TEI
+        (<code>bft:graph-to-tei</code>) a uloží tam <code>&lt;název&gt;.xml</code> a jeho zprávu SVRL
+        <code>&lt;název&gt;.svrl.xml</code>. Výsledkem je přehled (<code>ft:summary</code>) s problémy a
         neúspěšnými kontrolami každého souboru.</p>
     </p:documentation>
     <p:output port="result" />
     <p:option name="input-directory" as="xs:string" required="true" />
     <p:option name="relations-directory" as="xs:string" required="true" />
     <p:option name="output-directory" as="xs:string" required="true" />
+    <p:option name="tei-directory" as="xs:string?" />
     <p:option name="include-filter" as="xs:string" required="true" />
     <p:option name="parameters" as="map(xs:QName, item()*)?" />
     <p:option name="debug-path" as="xs:string?" select="()" />
@@ -118,6 +150,9 @@
     <p:variable name="input-uri" as="xs:anyURI" select="p:urify($input-directory || '/', $base-uri)" />
     <p:variable name="relations-uri" as="xs:anyURI" select="p:urify($relations-directory || '/', $base-uri)" />
     <p:variable name="output-uri" as="xs:anyURI" select="p:urify($output-directory || '/', $base-uri)" />
+    <p:variable name="tei" as="xs:boolean" select="$tei-directory || '' ne ''" />
+    <p:variable name="tei-uri" as="xs:anyURI?"
+      select="if ($tei) then p:urify($tei-directory || '/', $base-uri) else ()" />
 
     <!-- the folder of relations is optional -->
     <p:try name="relations-list">
@@ -174,6 +209,42 @@
         <p:with-input pipe="report@graph" />
       </p:store>
 
+      <!-- TEI: its summary (ft:tei with the failed checks) or nothing -->
+      <p:choose name="tei">
+        <p:when test="$tei">
+          <p:output port="result" sequence="true" />
+          <p:variable name="tei-file-uri" as="xs:anyURI" select="$tei-uri || encode-for-uri($name) || '.xml'" />
+          <p:variable name="tei-svrl-uri" as="xs:anyURI"
+            select="$tei-uri || encode-for-uri($name) || '.svrl.xml'" />
+          <bft:graph-to-tei name="tei-document">
+            <p:with-input pipe="result@graph" />
+            <p:with-option name="parameters" select="$parameters" />
+          </bft:graph-to-tei>
+          <p:store href="{$tei-file-uri}" serialization="map{'indent' : true(), 'encoding' : 'UTF-8'}" />
+          <p:store href="{$tei-svrl-uri}" serialization="map{'indent' : true(), 'encoding' : 'UTF-8'}">
+            <p:with-input pipe="report@tei-document" />
+          </p:store>
+          <p:variable name="tei-svrl" select="." pipe="report@tei-document" />
+          <p:identity>
+            <p:with-input>
+              <p:inline exclude-inline-prefixes="#all"><ft:tei href="{$tei-file-uri}"
+                  failed-checks="{count($tei-svrl//svrl:failed-assert)}" /></p:inline>
+            </p:with-input>
+          </p:identity>
+          <p:insert match="/ft:tei" position="last-child">
+            <p:with-input port="insertion" select="//svrl:failed-assert" pipe="report@tei-document" />
+          </p:insert>
+        </p:when>
+        <p:otherwise>
+          <p:output port="result" sequence="true" />
+          <p:identity>
+            <p:with-input>
+              <p:empty />
+            </p:with-input>
+          </p:identity>
+        </p:otherwise>
+      </p:choose>
+
       <!-- the issues are added by p:insert: Calabash 3.1.0 turns nodes from a text value template in p:inline
            into text -->
       <p:variable name="graph" select="." pipe="result@graph" />
@@ -195,8 +266,40 @@
       <p:insert match="/ft:table" position="last-child">
         <p:with-input port="insertion" select="//svrl:failed-assert" pipe="report@graph" />
       </p:insert>
+      <p:insert match="/ft:table" position="last-child">
+        <p:with-input port="insertion" pipe="result@tei" />
+      </p:insert>
     </p:for-each>
     <p:wrap-sequence wrapper="ft:summary" />
+  </p:declare-step>
+
+  <p:declare-step type="bft:vsdx-directory-to-tei">
+    <p:documentation>
+      <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">Converts every VSDX file of a folder into a graph
+        and a TEI document (<code>bft:vsdx-directory-to-graph</code> with <code>tei-directory</code>): graphs
+        and their reports go to <code>graph-directory</code>, TEI documents (<code>&lt;name&gt;.xml</code>) and
+        their reports to <code>tei-directory</code>. The result is the summary.</p>
+      <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs">Převede každý soubor VSDX ve složce na graf a
+        dokument TEI (<code>bft:vsdx-directory-to-graph</code> s <code>tei-directory</code>): grafy a jejich
+        zprávy jdou do <code>graph-directory</code>, dokumenty TEI (<code>&lt;název&gt;.xml</code>) a jejich
+        zprávy do <code>tei-directory</code>. Výsledkem je přehled.</p>
+    </p:documentation>
+    <p:output port="result" />
+    <p:option name="input-directory" as="xs:string" required="true" />
+    <p:option name="relations-directory" as="xs:string" required="true" />
+    <p:option name="graph-directory" as="xs:string" required="true" />
+    <p:option name="tei-directory" as="xs:string" required="true" />
+    <p:option name="include-filter" as="xs:string" required="true" />
+    <p:option name="parameters" as="map(xs:QName, item()*)?" />
+    <p:option name="debug-path" as="xs:string?" select="()" />
+    <p:option name="base-uri" as="xs:anyURI" select="static-base-uri()" />
+
+    <bft:vsdx-directory-to-graph base-uri="{$base-uri}" input-directory="{$input-directory}"
+      relations-directory="{$relations-directory}" output-directory="{$graph-directory}"
+      tei-directory="{$tei-directory}" include-filter="{$include-filter}">
+      <p:with-option name="parameters" select="$parameters" />
+      <p:with-option name="debug-path" select="$debug-path" />
+    </bft:vsdx-directory-to-graph>
   </p:declare-step>
 
 </p:library>

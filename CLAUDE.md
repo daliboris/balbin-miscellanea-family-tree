@@ -14,7 +14,8 @@ Balbín, *Miscellanea historica Regni Bohemiae*, from Microsoft Visio (`.vsdx`) 
 
 **The agreed design is in `docs/design.md`** (pipeline, how the VSDX is read, the `.relations.xml` files that
 complete links Visio leaves unresolved, TEI encoding, SVG layout, stages, decisions with dates): read it before
-implementing. Stage 1 (VSDX → graph) is done; TEI, SVG and the Jinks integration are not started.
+implementing. Stages 1 (VSDX → graph) and 2 (graph → TEI) are done; SVG and the Jinks integration are not
+started.
 
 Requirements for the SVG (from the user, 2026-12-12): it need **not** look identical (1:1) to the Visio drawing
 or its PDF export. What must be kept: the connections between the items (who is linked to whom) and the
@@ -25,9 +26,9 @@ styling are computed anew; font and sizes are options set by the user of the pip
 ## Layout outside the repository
 
 - `../local/family-tree/` (not versioned) – `input/vsdx/*.vsdx` (the Visio sources, e.g.
-  `M2_1_Tabule I_02.vsdx`; note the spaces), `input/relations/<name>.relations.xml` (optional, none needed so
-  far), `pdf/` (PDF renderings of the tables, `…_upr.pdf` = edited versions; visual reference for the SVG),
-  `output/graph/` (results of stage 1). Outputs go there, not into the repository.
+  `M2_1_Tabule_I_02.vsdx`; `input/original/` keeps the originals named with spaces),
+  `input/relations/<name>.relations.xml` (optional, none needed so far), `pdf/` (PDF renderings of the tables, `…_upr.pdf` = edited versions; visual reference for the SVG),
+  `output/graph/` (results of stage 1), `output/tei/` (stage 2). Outputs go there, not into the repository.
 - Sibling repositories (separate projects with their own `CLAUDE.md`): `../balbin-miscellanea-edition` (DOCX →
   TEI pipelines, XProc/XSLT), `../balbin-miscellanea-print` (TEI → InDesign IDML, XProc/XSLT),
   `../balbin-miscellanea-web-app` and `-web-data` (the TEI Publisher/Jinks app,
@@ -42,30 +43,37 @@ writing or running pipelines, `script-conventions` before writing launch scripts
 
 ```powershell
 src/scripts/vsdx-to-graph.ps1                                   # all tables, Morgana
-src/scripts/vsdx-to-graph.ps1 -IncludeFilter 'Tabule II_' -Processor calabash
+src/scripts/vsdx-to-graph.ps1 -IncludeFilter 'Tabule_II_' -Processor calabash
+src/scripts/vsdx-to-tei.ps1                                     # graphs and TEI of all tables
 Morgana src/run/vsdx-to-graph.xpl "-option:parameters=?map{xs:QName('union-distance'):0.4}"
-xmlcalabash src/run/vsdx-to-graph.xpl "include-filter=Tabule II_"
+xmlcalabash src/run/vsdx-to-tei.xpl "include-filter=Tabule_II_"
 ```
 
 - Relative paths in options are relative to `src/run/`; the defaults point to `../local/family-tree/`.
 - Result on stdout: `ft:summary` with one `ft:table` per file (counts, `ft:issue` warnings, failed Schematron
-  checks). Stored: `<name>.graph.xml`, `<name>.svrl.xml`; with `debug-path` also `<name>.vsdx.xml` (the parts read
-  from the archive).
+  checks; from `vsdx-to-tei.xpl` also `ft:tei` with the failed checks of the TEI). Stored: `<name>.graph.xml`,
+  `<name>.svrl.xml`; with `debug-path` also `<name>.vsdx.xml` (the parts read from the archive); by
+  `vsdx-to-tei.xpl` also `<name>.xml` (TEI) and `<name>.svrl.xml` in `tei-directory`.
 - XSLT parameters (tolerances in inches) via the map option `parameters`: `snap-tolerance` (0.1),
-  `row-tolerance` (0.2), `union-distance` (0.6); the scripts have them as `-SnapTolerance` etc.
+  `row-tolerance` (0.2), `union-distance` (0.6); for the TEI `group-pattern` (`potomstvo`, the text of a
+  `personGrp`) and `table-id` (derived from the file name); the scripts have them as `-SnapTolerance`,
+  `-GroupPattern` etc. A `|` in a value breaks `Morgana.bat` (see `docs/gotchas.md`).
 
 ## Tests
 
 XSpec (run from `src/tests/`, the report goes to the ignored `src/tests/xspec/`):
 
 ```powershell
-cd src/tests; xspec.bat -e vsdx-to-graph.xspec
+cd src/tests; xspec.bat -e vsdx-to-graph.xspec; xspec.bat -e graph-to-tei.xspec; xspec.bat -s -e tei.xspec
 ```
 
 `vsdx-to-graph.xspec` runs the stylesheet on the hand-made drawing `src/tests/data/mini.vsdx.xml` (described in
 its comment) with `run-as="external"` (the stylesheet reads the input through global variables); relations are
 added by the helper `test:vsdx()` in `vsdx-to-graph-helper.xsl`, passed through `x:variable`. Errors are tested
-with `catch="yes"`. The real tables are checked by running the pipeline: all three must give zero issues.
+with `catch="yes"`. `graph-to-tei.xspec` runs on the hand-made graph `data/mini.graph.xml`, `tei.xspec` tests
+the Schematron `tei.sch` (`-s`, `run-as="external"` because of its global variables) on `data/mini.tei.xml` and
+inline invalid trees, by assertion ids. The real tables are checked by running the pipeline: all three must give
+zero issues and zero failed checks; the TEI was also checked against `tei_all` (not part of the pipeline).
 
 ## Architecture
 
@@ -77,8 +85,11 @@ entry pipelines in `src/run/` only call a step:
 2. `bft:vsdx-to-graph` – inserts the optional `ft:relations` into `ft:vsdx`, runs `src/xslt/vsdx-to-graph.xsl`,
    validates with `src/schematron/graph.sch` (invariants: references, generations; `assert-valid=false`,
    SVRL on port `report`).
-3. `bft:vsdx-directory-to-graph` – all `.vsdx` of a folder, relations looked up by name, stores the results,
-   returns the summary.
+3. `bft:graph-to-tei` – runs `src/xslt/graph-to-tei.xsl` (graph → TEI of one table), validates with
+   `src/schematron/tei.sch` (SVRL on port `report`).
+4. `bft:vsdx-directory-to-graph` – all `.vsdx` of a folder, relations looked up by name, stores the results,
+   with the optional `tei-directory` also the TEI, returns the summary. `bft:vsdx-directory-to-tei` calls it with
+   `tei-directory`.
 
 `vsdx-to-graph.xsl` (`ft` = `https://www.daliboris.cz/ns/family-tree`) works in global variables, in this order:
 `$page`/`$masters` (resolved through the rels) → `$persons` (boxes with text, geometry with cells inherited from
@@ -87,6 +98,8 @@ the master via `ft:cell`) → `$connectors` (each end: glued/snapped/free, neare
 relations, `ft:resolve` matches names) → `$level-edges` → `$assignment` (generations and components by
 breadth-first walk `ft:walk`). The rules for classifying connectors and their reasons are in `docs/design.md`
 and `docs/gotchas.md`; the graph vocabulary is visible in `src/tests/vsdx-to-graph.xspec`.
+`graph-to-tei.xsl` sorts the persons by generation and left edge, groups them into `listPerson type="generation"`
+and turns unions and descents into `relation`s; the TEI encoding is described in `docs/design.md` (section TEI).
 
 ## Conventions (shared with the sibling repositories)
 

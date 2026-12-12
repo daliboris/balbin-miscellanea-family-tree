@@ -1,4 +1,4 @@
-<!-- source-version: 2026-12-12T17:19:44 -->
+<!-- source-version: 2026-12-12T20:45:00 -->
 # Úskalí
 
 ## Visio: co znamenají body připojení
@@ -52,3 +52,19 @@ windows-1250. Výstupní port i `p:store` nastavují `'encoding' : 'UTF-8'` výs
 `vsdx-to-graph.xsl` čte kresbu přes globální proměnné (`/ft:vsdx`). Ve výchozím režimu XSpec aplikuje šablony na
 kontext bez globální kontextové položky; `run-as="external"` spustí samostatnou transformaci s kontextem jako
 zdrojem. Vazby se pomocné funkci `test:vsdx()` předávají přes `x:variable` (XPath nemá konstruktory elementů).
+
+## Morgana.bat: znaky zvláštní pro cmd v hodnotách voleb
+
+`Morgana` je dávkový soubor, jeho argumenty tedy procházejí přes cmd, který `|` (i `||`) mimo uvozovky bere jako
+rouru. Týká se to jen `-GroupPattern` / `--group-pattern` skriptů `vsdx-to-tei.ps1` / `.sh`: regulární výraz
+s alternativami (`potomstvo|knížata`) jde do mapy XPath `parameters` a rozdělí příkazový řádek („'knížata'}' is not
+recognized as an internal or external command“); výchozího `potomstvo` se to netýká. Spojení částí operátorem
+XPath `||` selže stejně. Skripty proto znaky zvláštní pro cmd (`| & < > ^ % " !`) zapisují v literálu XPath jako
+`codepoints-to-string(n)` spojené funkcí `concat()` (ověřeno 2026-12-12 v Morganě i Calabashi).
+
+## XSpec: vložený kontext a Schematron s globálními proměnnými
+
+- Vložený `x:context` (s `run-as="external"`) předá stylesheetu element, takže šablona `match="/"` se nespustí;
+  `graph-to-tei.xsl` proto páruje `/ft:graph`.
+- `tei.sch` má globální `sch:let` čtoucí dokument (`/tei:TEI/…`); XSpec je vyhodnotí bez kontextové položky
+  (XPDY0002), pokud test neběží s `run-as="external"`. Testy Schematronu se spouštějí `xspec.bat -s`.

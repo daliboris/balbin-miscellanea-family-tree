@@ -21,3 +21,23 @@
   resolved by snapping ends to box edges and by connectors glued at neither end (see `gotchas.md`).
 - **Design corrected:** marriage lines run between the bottom centres of the spouses; the row of spouses is
   tested by overlapping vertical spans.
+
+## 2026-12-12 – Stage 2: family tree graph → TEI
+
+- **Request:** continue with stage 2 of `docs/design.md`: TEI documents of the tables, with a Schematron check.
+- **What:**
+  - `src/xslt/graph-to-tei.xsl`: one standalone TEI document per table (persons by generation in nested
+    `listPerson`, numbered from 1, ordered from left to right; `personGrp` for collective items; `listRelation`
+    with `spouse` and `parent`; ids `t<n>-p<shape>`; lines of the text separated by `lb`);
+  - `src/schematron/tei.sch`: consistency of the generations with the relations, pointers, ids, unrelated persons;
+  - library: step `bft:graph-to-tei` (XSLT + Schematron, SVRL on port `report`), optional option
+    `tei-directory` of `bft:vsdx-directory-to-graph` (stores `<name>.xml` and `<name>.svrl.xml`, adds `ft:tei`
+    with the failed checks to the summary), step `bft:vsdx-directory-to-tei`;
+  - entry pipeline `src/run/vsdx-to-tei.xpl`, launchers `src/scripts/vsdx-to-tei.ps1` / `.sh` (adds
+    `-GraphDirectory`, `-TeiDirectory`, `-GroupPattern`);
+  - XSpec tests `src/tests/graph-to-tei.xspec` (on `data/mini.graph.xml`) and `src/tests/tei.xspec` (Schematron,
+    on `data/mini.tei.xml` and invalid variants).
+- **Why / result:** the TEI is the source of the SVG (stage 3) and can be corrected by hand; the Schematron is
+  written to check such corrections too. All three tables give TEI valid against `tei_all` and without failed
+  checks; Morgana 1.9 and Calabash 3.1 give equal documents (`deep-equal`). `vsdx-to-graph.xpl` behaves as
+  before (no TEI without `tei-directory`).

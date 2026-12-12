@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EN: A valid family tree in TEI (the result of xslt/graph-to-tei.xsl for data/mini.graph.xml, header shortened),
+      for the tests of schematron/tei.sch; tei.xspec makes the invalid variants from it.
+  CS: Platný rodokmen v TEI (výsledek xslt/graph-to-tei.xsl pro data/mini.graph.xml, zkrácená hlavička) pro
+      testy schematron/tei.sch; tei.xspec z něj dělá neplatné varianty.
+-->
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:id="t4">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Tabule IV</title>
+      </titleStmt>
+      <publicationStmt>
+        <p>Test.</p>
+      </publicationStmt>
+      <sourceDesc>
+        <p>data/mini.graph.xml</p>
+      </sourceDesc>
+    </fileDesc>
+  </teiHeader>
+  <text xml:lang="cs">
+    <body>
+      <listPerson type="family-tree">
+        <listPerson type="generation" n="1">
+          <person xml:id="t4-p1">
+            <persName>Otec, král</persName>
+          </person>
+          <person xml:id="t4-p2">
+            <persName>Matka</persName>
+          </person>
+        </listPerson>
+        <listPerson type="generation" n="2">
+          <person xml:id="t4-p5">
+            <persName>Snacha</persName>
+          </person>
+          <person xml:id="t4-p4">
+            <persName>Syn<lb />nástupce</persName>
+          </person>
+        </listPerson>
+        <listPerson type="generation" n="3">
+          <person xml:id="t4-p6">
+            <persName>Vnuk</persName>
+          </person>
+          <personGrp xml:id="t4-p7">
+            <persName>Královské potomstvo</persName>
+          </personGrp>
+        </listPerson>
+        <listRelation>
+          <relation name="spouse" mutual="#t4-p1 #t4-p2" />
+          <relation name="spouse" mutual="#t4-p5 #t4-p4" />
+          <relation name="parent" active="#t4-p1 #t4-p2" passive="#t4-p4" />
+          <relation name="parent" active="#t4-p5 #t4-p4" passive="#t4-p6" />
+          <relation name="parent" active="#t4-p4" passive="#t4-p7" />
+        </listRelation>
+      </listPerson>
+    </body>
+  </text>
+</TEI>

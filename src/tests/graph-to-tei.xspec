@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EN: Tests of xslt/graph-to-tei.xsl on the minimal graph data/mini.graph.xml (described there).
+      run-as="external": the stylesheet reads the graph through global variables (/ft:graph).
+  CS: Testy xslt/graph-to-tei.xsl nad minimálním grafem data/mini.graph.xml (popsaným tam).
+      run-as="external": stylesheet čte graf přes globální proměnné (/ft:graph).
+-->
+<x:description xmlns:x="http://www.jenitennison.com/xslt/xspec"
+  xmlns:ft="https://www.daliboris.cz/ns/family-tree"
+  xmlns:tei="http://www.tei-c.org/ns/1.0"
+  stylesheet="../xslt/graph-to-tei.xsl"
+  run-as="external">
+
+  <x:scenario label="Graph of Tabule IV">
+    <x:context href="data/mini.graph.xml" />
+    <x:expect label="root identifier and title from the Roman number of the source name"
+      test="(/tei:TEI/@xml:id, /tei:TEI/tei:teiHeader/tei:fileDesc/tei:titleStmt/tei:title) ! string()"
+      select="'t4', 'Tabule IV'" />
+    <x:expect label="the source drawing in sourceDesc"
+      test="string(/tei:TEI/tei:teiHeader/tei:fileDesc/tei:sourceDesc//tei:ref/@target)"
+      select="'M2_1_Tabule_IV_02.vsdx'" />
+    <x:expect label="persons by generation (numbered from 1), from left to right; lines separated by lb; the collective item is a personGrp; relations ordered by the persons, partners and parents from left to right"
+      test="/tei:TEI/tei:text/tei:body/tei:listPerson">
+      <listPerson xmlns="http://www.tei-c.org/ns/1.0" type="family-tree">
+        <listPerson type="generation" n="1">
+          <person xml:id="t4-p1">
+            <persName>Otec, král</persName>
+          </person>
+          <person xml:id="t4-p2">
+            <persName>Matka</persName>
+          </person>
+        </listPerson>
+        <listPerson type="generation" n="2">
+          <person xml:id="t4-p5">
+            <persName>Snacha</persName>
+          </person>
+          <person xml:id="t4-p4">
+            <persName>Syn<lb />nástupce</persName>
+          </person>
+        </listPerson>
+        <listPerson type="generation" n="3">
+          <person xml:id="t4-p6">
+            <persName>Vnuk</persName>
+          </person>
+          <personGrp xml:id="t4-p7">
+            <persName>Královské potomstvo</persName>
+          </personGrp>
+        </listPerson>
+        <listRelation>
+          <relation name="spouse" mutual="#t4-p1 #t4-p2" />
+          <relation name="spouse" mutual="#t4-p5 #t4-p4" />
+          <relation name="parent" active="#t4-p1 #t4-p2" passive="#t4-p4" />
+          <relation name="parent" active="#t4-p5 #t4-p4" passive="#t4-p6" />
+          <relation name="parent" active="#t4-p4" passive="#t4-p7" />
+        </listRelation>
+      </listPerson>
+    </x:expect>
+    <x:expect label="the text is Czech" test="string(/tei:TEI/tei:text/@xml:lang)" select="'cs'" />
+  </x:scenario>
+
+  <x:scenario label="Parameters">
+    <x:scenario label="table-id given">
+      <x:param name="table-id" select="'tab'" />
+      <x:context href="data/mini.graph.xml" />
+      <x:expect label="used as the prefix of all identifiers"
+        test="distinct-values(//@xml:id[contains(., '-')] ! substring-before(., '-')), string(/tei:TEI/@xml:id)"
+        select="'tab', 'tab'" />
+    </x:scenario>
+    <x:scenario label="group-pattern that matches nothing">
+      <x:param name="group-pattern" select="'^$'" />
+      <x:context href="data/mini.graph.xml" />
+      <x:expect label="no personGrp" test="empty(//tei:personGrp) and count(//tei:person) = 6" />
+    </x:scenario>
+  </x:scenario>
+
+  <x:scenario label="Source name without a table number">
+    <x:context>
+      <ft:graph source="mini.vsdx" generations="1" components="1">
+        <ft:persons>
+          <ft:person id="s1" shape="1" generation="0" component="1" left="1" right="2" bottom="1" top="2">
+            <ft:line>Anna</ft:line>
+          </ft:person>
+        </ft:persons>
+        <ft:unions />
+        <ft:descents />
+        <ft:issues />
+      </ft:graph>
+    </x:context>
+    <x:expect label="the name is the prefix and the title"
+      test="(/tei:TEI/@xml:id, //tei:person/@xml:id, //tei:title) ! string()"
+      select="'mini', 'mini-p1', 'mini'" />
+    <x:expect label="no listRelation without relations" test="empty(//tei:listRelation)" />
+  </x:scenario>
+
+</x:description>

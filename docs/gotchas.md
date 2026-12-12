@@ -51,3 +51,20 @@ result port and `p:store` set `'encoding' : 'UTF-8'` explicitly.
 templates to the context without a global context item; `run-as="external"` runs a separate transformation with
 the context as its source. Relations are passed to the helper `test:vsdx()` through `x:variable` (XPath has no
 element constructors).
+
+## Morgana.bat: characters special to cmd in option values
+
+`Morgana` is a batch file, so its arguments pass through cmd, which takes `|` (and `||`) outside quotes as a
+pipe. It matters only for `-GroupPattern` / `--group-pattern` of `vsdx-to-tei.ps1` / `.sh`: a regular expression
+with alternatives (`potomstvo|knížata`) goes into the XPath map `parameters` and splits the command line
+("'knížata'}' is not recognized as an internal or external command"); the default `potomstvo` is not affected.
+Joining the parts with the XPath operator `||` fails the same way. The scripts therefore write the characters
+special to cmd (`| & < > ^ % " !`) in the XPath literal as `codepoints-to-string(n)` joined by `concat()`
+(verified 2026-12-12 in Morgana and Calabash).
+
+## XSpec: inline context and Schematron with global variables
+
+- An inline `x:context` (with `run-as="external"`) gives the stylesheet an element, so a template
+  `match="/"` does not fire; `graph-to-tei.xsl` matches `/ft:graph` instead.
+- `tei.sch` has global `sch:let`s reading the document (`/tei:TEI/…`); XSpec evaluates them without a context
+  item (XPDY0002) unless the test runs with `run-as="external"`. Schematron tests run with `xspec.bat -s`.

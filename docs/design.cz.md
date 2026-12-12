@@ -1,8 +1,8 @@
-<!-- source-version: 2026-12-12T17:20:48 -->
+<!-- source-version: 2026-12-12T18:35:00 -->
 # Návrh: rodokmeny z Visia → TEI → SVG
 
-Stav: dohodnuto s uživatelem 2026-12-12. Etapa 1 implementována 2026-12-12 (viz `changes.md`); oddíly níže jsou
-doplněny o to, co zjistila.
+Stav: dohodnuto s uživatelem 2026-12-12. Etapy 1 a 2 implementovány 2026-12-12 (viz `changes.md`); oddíly níže
+jsou doplněny o to, co zjistily.
 
 ## Pipeline
 
@@ -21,17 +21,19 @@ doplněny o to, co zjistila.
   protože se z ní generuje SVG.
 - Vše v XProc 3.x s XSLT/XQuery/Schematronem (viz `CLAUDE.md`).
 
-## Plánované uspořádání
+## Uspořádání
 
 - `src/xproc/family-tree-xpc-lib.xpl` – knihovna, kroky `bft:*`;
-- `src/run/vsdx-to-graph.xpl` (etapa 1), `src/run/vsdx-to-tei.xpl`, `src/run/tei-to-svg.xpl` (případně jedna
-  spouštějící vše) – vstupní pipeliny;
-- `src/xslt/` – `vsdx-to-graph.xsl`, `graph-to-tei.xsl`, `tei-to-svg.xsl`;
-- `src/schematron/` – kontroly grafu (`graph.sch`) a TEI; chyby v souboru `.relations.xml` hlásí
+- `src/run/vsdx-to-graph.xpl` (etapa 1), `src/run/vsdx-to-tei.xpl` (etapa 2: VSDX → graf → TEI v jednom běhu),
+  `src/run/tei-to-svg.xpl` (plánováno) – vstupní pipeliny;
+- `src/xslt/` – `vsdx-to-graph.xsl`, `graph-to-tei.xsl`, `tei-to-svg.xsl` (plánováno);
+- `src/schematron/` – kontroly grafu (`graph.sch`) a TEI (`tei.sch`); chyby v souboru `.relations.xml` hlásí
   `vsdx-to-graph.xsl` (neznámé nebo nejednoznačné jméno, nesoulad tvaru a jména);
 - `src/scripts/` – spouštěcí skripty `.ps1` + `.sh`;
-- `src/tests/` – XSpec nad malou ručně vytvořenou kresbou (`data/mini.vsdx.xml`).
-- Výstupy: `../local/family-tree/output/{graph,tei,svg}`; tam i zprávy o nevyřešených vazbách.
+- `src/tests/` – XSpec nad malou ručně vytvořenou kresbou (`data/mini.vsdx.xml`), grafem (`data/mini.graph.xml`)
+  a TEI (`data/mini.tei.xml`).
+- Výstupy: `../local/family-tree/output/{graph,tei,svg}`; tam i zprávy o nevyřešených vazbách. V `tei/`:
+  `<název>.xml` (TEI) a `<název>.svrl.xml` (jeho zpráva ze Schematronu).
 
 ## Čtení VSDX (zjištěno v tabulích I–III, 2026-12-12)
 
@@ -109,12 +111,48 @@ Jeden nepovinný soubor na tabuli, pojmenovaný podle `.vsdx` (`M2_1_Tabule II_0
 
 ## TEI
 
-- **Jeden samostatný dokument TEI pro každou tabuli** (rozhodnutí uživatele, 2026-12-12).
-- Generace jako vnořené `<listPerson type="generation" n="…">`; pořadí `<person>` je pořadí zleva doprava.
-  Hromadné položky („Královské potomstvo Francie“, „císařské potomstvo“) jsou `<personGrp>`.
-- `<listRelation>`: `<relation name="spouse" mutual="…"/>`, `<relation name="parent" active="…" passive="…"/>`.
-- `xml:id` z tabule a čísla tvaru (např. `t3-p141`).
-- Schematron kontroluje soulad generací s vazbami (dítě = rodič + 1, manželé na jedné úrovni).
+- **Jeden samostatný dokument TEI pro každou tabuli** (rozhodnutí uživatele, 2026-12-12), vytvořený z grafu
+  stylesheetem `graph-to-tei.xsl` (krok `bft:graph-to-tei`). Platný podle `tei_all` (ověřeno 2026-12-12 schématem
+  z oXygenu 29; pipeline proti němu nevaliduje).
+
+  ```xml
+  <TEI xml:id="t2">
+    <teiHeader>…titul „Tabule II“, zdrojový .vsdx v sourceDesc…</teiHeader>
+    <text xml:lang="cs"><body>
+      <listPerson type="family-tree">
+        <listPerson type="generation" n="1">
+          <person xml:id="t2-p1"><persName>Václav Otakar II.<lb/>český král, z krve sv. Ludmily</persName></person>
+          …
+        </listPerson>
+        …
+        <listRelation>
+          <relation name="spouse" mutual="#t2-p1 #t2-p2"/>
+          <relation name="parent" active="#t2-p1 #t2-p2" passive="#t2-p57"/>
+        </listRelation>
+      </listPerson>
+    </body></text>
+  </TEI>
+  ```
+
+- Rodokmen je v `text/body` (ne ve `standOff`), aby dokument měl tělo k zobrazení.
+- Generace jako vnořené `<listPerson type="generation" n="…">`, **číslované od 1** (nejstarší; graf počítá od 0);
+  pořadí `<person>` je pořadí zleva doprava (levá hrana ve Visiu).
+- Hromadné položky („Královské potomstvo Francie“, „císařské potomstvo“, „Potomstvo rodu Condé…“) jsou
+  `<personGrp>`: text odpovídá parametru XSLT `group-pattern` (výchozí `potomstvo`, bez ohledu na velikost
+  písmen).
+- `<listRelation>` uvnitř rodokmenu: `<relation name="spouse" mutual="…"/>` (partneři zleva doprava),
+  `<relation name="parent" active="…" passive="…"/>` (jeden pro každé dítě; rodiče zleva doprava); nejdřív
+  manželství, pak původ, seřazené podle osob.
+- `xml:id` z tabule a čísla tvaru (např. `t3-p141`). Id tabule je `t` + římské číslo za `Tabule` v názvu souboru
+  (`M2_1_Tabule_III_02` → `t3`), nebo parametr XSLT `table-id`; kořen `TEI` nese id tabule, titul je
+  `Tabule III`. Bez čísla se použije název souboru.
+- Řádky textu tvaru se zachovávají, oddělené `<lb/>` (často oddělují jméno od popisu: „Marie / dcera Františka,
+  vévody z Nevers“).
+- `tei.sch` kontroluje: jeden rodokmen, generace číslované 1, 2, … popořadě a neprázdné, jedinečná id, jména,
+  odkazy na osoby tabule, manžele v jedné generaci, rodiče v jedné generaci a dítě o jednu níž, nikdo není svým
+  rodičem, každá osoba je v nějaké vazbě, jen `spouse` a `parent`. Je určen i pro ručně opravené TEI (zdroj SVG).
+- Graf s více komponentami (nepropojená část, hlášená jako `unlinked-component`) má generace počítané po
+  komponentách; jeho TEI by je smíchalo. Taková tabule nejdřív potřebuje `.relations.xml`.
 - **Text tvaru: rozdělit** na jméno a popis (`<persName>` + `<roleName>`/`<note>`; např. „Sv. Ludmila, dcera
   Slavibora a Lidoslavy“, „Jan, český král“). Uživatel trvá na tom, aby se na to nezapomnělo (2026-12-12).
   Dělení podle první čárky není spolehlivé, pravidla se vypracují na datech; do té doby jde celý text do
@@ -139,7 +177,7 @@ Jeden nepovinný soubor na tabuli, pojmenovaný podle `.vsdx` (`M2_1_Tabule II_0
 ## Etapy
 
 1. Čtení VSDX, graf, zpráva o nevyřešených vazbách, `.relations.xml` (hotovo 2026-12-12).
-2. TEI (vč. Schematronu).
+2. TEI (vč. Schematronu) (hotovo 2026-12-12).
 3. SVG z TEI, vizuální porovnání s PDF.
 4. Napojení na Jinks.
 5. Později: dělení textu tvaru, odkazy na rejstřík osob.
