@@ -1,6 +1,7 @@
 # Design: Visio family trees → TEI → SVG
 
-Status: agreed with the user on 2026-12-12, not implemented yet.
+Status: agreed with the user on 2026-12-12. Stage 1 implemented on 2026-12-12 (see `changes.md`); the sections
+below are updated with what it found.
 
 ## Pipeline
 
@@ -22,31 +23,39 @@ Status: agreed with the user on 2026-12-12, not implemented yet.
 ## Planned layout
 
 - `src/xproc/family-tree-xpc-lib.xpl` – library, steps `bft:*`;
-- `src/run/vsdx-to-tei.xpl`, `src/run/tei-to-svg.xpl` (and possibly one running both) – entry pipelines;
+- `src/run/vsdx-to-graph.xpl` (stage 1), `src/run/vsdx-to-tei.xpl`, `src/run/tei-to-svg.xpl` (and possibly one
+  running all) – entry pipelines;
 - `src/xslt/` – `vsdx-to-graph.xsl`, `graph-to-tei.xsl`, `tei-to-svg.xsl`;
-- `src/schematron/` – checks of the graph, of the `.relations.xml` files and of the TEI;
+- `src/schematron/` – checks of the graph (`graph.sch`) and of the TEI; errors in a `.relations.xml` file are
+  raised by `vsdx-to-graph.xsl` (unknown or ambiguous name, shape and name not agreeing);
 - `src/scripts/` – `.ps1` + `.sh` launchers;
-- `src/tests/` – XSpec on small hand-made fragments of `page1.xml`, XProc tests on the real tables.
+- `src/tests/` – XSpec on a small hand-made drawing (`data/mini.vsdx.xml`).
 - Outputs: `../local/family-tree/output/{graph,tei,svg}`; reports of unresolved links there too.
 
 ## Reading the VSDX (observed in Tabule I–III, 2026-12-12)
 
 - One page (`visio/pages/page1.xml`); find it and the masters through `_rels`, cells marked `F="Inh"` are
   inherited from the master shape (e.g. `Height`).
-- Persons: shapes of the master `Process`; connectors: master `Dynamic connector`. Ignore shapes without text
-  that are neither (Tabule II, shape 159).
-- Connector types follow from the connection point of the shape (`Connect/@ToCell`):
-  - `Connections.X3` (side point) on both ends → **marriage**;
-  - end on `Connections.X4` (top point) of a person → **descent** to that child; a begin glued to the side of a
-    person → the only parent;
-  - a begin not glued at all (most children of couples) → the couple whose marriage connector has its midpoint
-    nearest to the free end (distances 0.06–0.44 in observed); several children share one free point.
-- Cases geometry cannot resolve (2026-12-12): Tabule II connector 130 (Ludvík XIV → ?), 112 (marriage with a
-  free end, "N., dcera Karla"), Tabule I connector 194 (Maxmilián II → ?); missing connectors in Tabule II:
-  Petr Lucemburský (child of Jana + Ludvík Lucemburský), Karel, pán na Vendôme (child of Marie + František
-  z Vendôme). They are resolved by the `.relations.xml` file.
-- Coordinates are in inches, y up; `PinY` is the centre of a shape, compare rows by the **top edge**
-  (`PinY + Height − LocPinY`).
+- Persons: shapes with text that are not connectors (master `Process`); connectors: one-dimensional shapes
+  (with `BeginX`, master `Dynamic connector`). Shapes without text that are not connectors are left out and
+  reported as info (Tabule II, shape 159).
+- A connector is classified by the **edge of the box** each end touches, computed from the coordinates of the
+  end (not from the name of the connection point). An end touches a box if it is glued to it (`Connect`) or,
+  when not glued, lies within `snap-tolerance` (0.1 in) of its edge.
+  - Bottom or side on both ends, two boxes on one row (vertical spans overlapping, slack `row-tolerance`
+    0.2 in) → **marriage**. In the tables the marriage line is an arc from the bottom centre of one spouse to the
+    bottom centre of the other.
+  - One end on the top of a box (the child; if both ends are on a top edge, the glued one) and the other end not
+    glued → the couple whose marriage connector has its midpoint nearest to that end, if within
+    `union-distance` (0.6 in); observed 0.05–0.33 in, several children share one point.
+  - Otherwise both ends touching boxes, one on the top → **descent** from the only parent at the other end.
+  - Anything else → an issue `unresolved-connector`.
+- Result of stage 1 (2026-12-12): every connector of the three tables is resolved, no relations file is needed.
+  The cases expected to need one were resolved: Tabule II 130 and Tabule I 194 (free end snapped to the top of
+  the child), 112 (marriage with an end snapped to the bottom of Jindřich z Condé), Petr Lucemburský and Karel,
+  pán na Vendôme (connectors 128 and 84, glued at neither end).
+- Coordinates are in inches, y up; `PinY` is the centre of a shape (`PinY − LocPinY` the bottom edge). Heights
+  inherited from the master (0.59 in) may differ from the drawn ones.
 
 ## Levels in the SVG
 
@@ -57,8 +66,10 @@ Status: agreed with the user on 2026-12-12, not implemented yet.
   Tabule II the rows are not aligned across branches, which is why the level is not taken from the y
   coordinate.
 - The Visio x coordinate gives only the order within a level.
-- A component without a link to the rest (a missing relation) is reported; it has to be connected in
-  `.relations.xml`.
+- The graph computes the generations (`ft:person/@generation`) by a breadth-first walk over the relations,
+  separately in each component (connected part), the topmost generation of a component being 0. A component
+  without a link to the rest (a missing relation) is reported (`unlinked-component`) and has to be connected in
+  `.relations.xml`; relations whose generations contradict each other are reported as `generation-conflict`.
 
 ## Additional relations: `<name>.relations.xml`
 
@@ -90,10 +101,10 @@ One optional file per table, named after the `.vsdx` (`M2_1_Tabule II_02.relatio
 - `@name` matches the text of a shape with whitespace normalized (line breaks and no-break spaces as spaces):
   the whole text or its first line. It must match exactly one person; otherwise `@shape` (the Visio shape id) is
   required, and the conversion fails with an error listing the candidates and their shape ids.
-- Relations in the file take precedence over the derived ones; `remove` drops a derived link (by connector
-  id), `ignore` leaves a shape out.
-- The first stage writes a report of unresolved connectors and unlinked persons with texts and shape ids, from
-  which the file can be filled in.
+- Relations in the file are added to the derived ones; `remove` drops whatever a connector produced (its link or
+  its issue), `ignore` leaves a shape out (and it is not snapped to).
+- The summary of `vsdx-to-graph.xpl` (and `ft:issues` in each graph) lists unresolved connectors, unlinked
+  persons and generation conflicts with texts and shape ids, from which the file can be filled in.
 - Later (user's decision, 2026-12-12): links to the person register of the edition (`@ref`/`@key`), e.g.
   `<person name="…" ref="…"/>`.
 
@@ -128,7 +139,7 @@ One optional file per table, named after the `.vsdx` (`M2_1_Tabule II_02.relatio
 
 ## Stages
 
-1. Reading the VSDX, the graph, the report of unresolved links, `.relations.xml`.
+1. Reading the VSDX, the graph, the report of unresolved links, `.relations.xml` (done 2026-12-12).
 2. TEI (incl. Schematron).
 3. SVG from TEI, compared visually with the PDFs.
 4. Integration into Jinks.

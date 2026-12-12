@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EN: A minimal drawing in the form made by bft:read-vsdx, for the tests of xslt/vsdx-to-graph.xsl.
+      Boxes (master 2, 2 x 0.3 in): 1 "Otec, král" and 2 "Matka" on one row, married by connector 3 (bottom
+      centre to bottom centre, glued); 4 "Syn / nástupce" their child (connector 5 glued to the top of 4, its
+      begin free 0.15 in below the middle of the marriage line); 6 "Vnuk" child of 4 alone (connector 7 glued
+      on both ends); 8 and 9 "Anna" not linked; 10 an empty shape.
+      Note: master 2 is in master1.xml and master 4 in master2.xml, as in the real tables.
+  CS: Minimální kresba v podobě z bft:read-vsdx pro testy xslt/vsdx-to-graph.xsl.
+      Rámečky (předloha 2, 2 x 0,3 palce): 1 „Otec, král“ a 2 „Matka“ na jednom řádku, sezdaní spojnicí 3 (ze
+      středu spodní hrany do středu spodní hrany, připojená); 4 „Syn / nástupce“ jejich dítě (spojnice 5
+      připojená k horní hraně 4, začátek volný 0,15 palce pod středem manželské čáry); 6 „Vnuk“ dítě samotného 4
+      (spojnice 7 připojená na obou koncích); 8 a 9 „Anna“ nepropojené; 10 prázdný tvar.
+      Pozn.: předloha 2 je v master1.xml a předloha 4 v master2.xml, jako ve skutečných tabulích.
+-->
+<ft:vsdx xmlns:ft="https://www.daliboris.cz/ns/family-tree" name="mini.vsdx" href="file:///test/mini.vsdx">
+  <ft:part path="visio/pages/pages.xml">
+    <Pages xmlns="http://schemas.microsoft.com/office/visio/2012/main"
+      xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+      <Page ID="0" NameU="Page-1">
+        <PageSheet>
+          <Cell N="PageWidth" V="12" />
+          <Cell N="PageHeight" V="11" />
+        </PageSheet>
+        <Rel r:id="rId1" />
+      </Page>
+    </Pages>
+  </ft:part>
+  <ft:part path="visio/pages/_rels/pages.xml.rels">
+    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+      <Relationship Id="rId1" Type="http://schemas.microsoft.com/visio/2010/relationships/page" Target="page1.xml" />
+    </Relationships>
+  </ft:part>
+  <ft:part path="visio/masters/masters.xml">
+    <Masters xmlns="http://schemas.microsoft.com/office/visio/2012/main"
+      xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+      <Master ID="2" NameU="Process"><Rel r:id="rId1" /></Master>
+      <Master ID="4" NameU="Dynamic connector"><Rel r:id="rId2" /></Master>
+    </Masters>
+  </ft:part>
+  <ft:part path="visio/masters/_rels/masters.xml.rels">
+    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+      <Relationship Id="rId2" Type="http://schemas.microsoft.com/visio/2010/relationships/master" Target="master2.xml" />
+      <Relationship Id="rId1" Type="http://schemas.microsoft.com/visio/2010/relationships/master" Target="master1.xml" />
+    </Relationships>
+  </ft:part>
+  <ft:part path="visio/masters/master1.xml">
+    <MasterContents xmlns="http://schemas.microsoft.com/office/visio/2012/main">
+      <Shapes>
+        <Shape ID="5" Type="Shape">
+          <Cell N="Width" V="2" />
+          <Cell N="Height" V="0.3" />
+          <Cell N="LocPinX" V="1" />
+          <Cell N="LocPinY" V="0.15" />
+        </Shape>
+      </Shapes>
+    </MasterContents>
+  </ft:part>
+  <ft:part path="visio/masters/master2.xml">
+    <MasterContents xmlns="http://schemas.microsoft.com/office/visio/2012/main">
+      <Shapes>
+        <Shape ID="5" Type="Shape">
+          <Cell N="BeginX" V="0" />
+          <Cell N="BeginY" V="0" />
+          <Cell N="EndX" V="1" />
+          <Cell N="EndY" V="1" />
+        </Shape>
+      </Shapes>
+    </MasterContents>
+  </ft:part>
+  <ft:part path="visio/pages/page1.xml">
+    <PageContents xmlns="http://schemas.microsoft.com/office/visio/2012/main" xml:space="preserve"><Shapes><Shape ID="1" Master="2"><Cell N="PinX" V="2"/><Cell N="PinY" V="10"/><Text><cp IX="0"/>Otec, král
+</Text></Shape><Shape ID="2" Master="2"><Cell N="PinX" V="6"/><Cell N="PinY" V="10"/><Text><cp IX="0"/>Matka
+</Text></Shape><Shape ID="3" Master="4"><Cell N="BeginX" V="2"/><Cell N="BeginY" V="9.85"/><Cell N="EndX" V="6"/><Cell N="EndY" V="9.85"/></Shape><Shape ID="4" Master="2"><Cell N="PinX" V="4"/><Cell N="PinY" V="9"/><Text><cp IX="0"/>Syn
+nástupce
+</Text></Shape><Shape ID="5" Master="4"><Cell N="BeginX" V="4"/><Cell N="BeginY" V="9.7"/><Cell N="EndX" V="4"/><Cell N="EndY" V="9.15"/></Shape><Shape ID="6" Master="2"><Cell N="PinX" V="4"/><Cell N="PinY" V="8"/><Text><cp IX="0"/>Vnuk
+</Text></Shape><Shape ID="7" Master="4"><Cell N="BeginX" V="4"/><Cell N="BeginY" V="8.85"/><Cell N="EndX" V="4"/><Cell N="EndY" V="8.15"/></Shape><Shape ID="8" Master="2"><Cell N="PinX" V="10"/><Cell N="PinY" V="10"/><Text><cp IX="0"/>Anna
+</Text></Shape><Shape ID="9" Master="2"><Cell N="PinX" V="10"/><Cell N="PinY" V="8"/><Text><cp IX="0"/>Anna
+</Text></Shape><Shape ID="10"><Cell N="PinX" V="11"/><Cell N="PinY" V="1"/><Cell N="Width" V="1"/><Cell N="Height" V="0.2"/></Shape></Shapes><Connects><Connect FromSheet="3" FromCell="BeginX" ToSheet="1" ToCell="Connections.X3"/><Connect FromSheet="3" FromCell="EndX" ToSheet="2" ToCell="Connections.X3"/><Connect FromSheet="5" FromCell="EndX" ToSheet="4" ToCell="Connections.X4"/><Connect FromSheet="7" FromCell="BeginX" ToSheet="4" ToCell="Connections.X3"/><Connect FromSheet="7" FromCell="EndX" ToSheet="6" ToCell="Connections.X4"/></Connects></PageContents>
+  </ft:part>
+</ft:vsdx>

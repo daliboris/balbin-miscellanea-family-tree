@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EN: Tests of xslt/vsdx-to-graph.xsl on the minimal drawing data/mini.vsdx.xml (described there).
+      run-as="external": the stylesheet reads the drawing through global variables (/ft:vsdx), so the context is
+      passed as the global context item of a separate transformation.
+  CS: Testy xslt/vsdx-to-graph.xsl nad minimální kresbou data/mini.vsdx.xml (popsanou tam).
+      run-as="external": stylesheet čte kresbu přes globální proměnné (/ft:vsdx), proto se kontext předává jako
+      globální kontextová položka samostatné transformace.
+-->
+<x:description xmlns:x="http://www.jenitennison.com/xslt/xspec"
+  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+  xmlns:ft="https://www.daliboris.cz/ns/family-tree"
+  xmlns:test="https://www.daliboris.cz/ns/family-tree/test"
+  stylesheet="../xslt/vsdx-to-graph.xsl"
+  run-as="external">
+
+  <x:helper stylesheet="vsdx-to-graph-helper.xsl" />
+
+  <x:scenario label="Drawing without relations">
+    <x:context select="test:vsdx(())" />
+    <x:expect label="persons: boxes with text, ordered by generation and left edge (the unlinked Annas are generation 0 of their components); the empty shape is left out"
+      test="string-join(/ft:graph/ft:persons/ft:person/@shape, ' ')" select="'1 2 8 9 4 6'" />
+    <x:expect label="text split into lines, master cells inherited (box 2 x 0.3 in)"
+      test="/ft:graph/ft:persons/ft:person[@shape = '4']">
+      <ft:person id="s4" shape="4" generation="1" component="1" left="3" right="5" bottom="8.85" top="9.15">
+        <ft:line>Syn</ft:line>
+        <ft:line>nástupce</ft:line>
+      </ft:person>
+    </x:expect>
+    <x:expect label="marriage: bottom centre to bottom centre on one row"
+      test="/ft:graph/ft:unions/ft:union">
+      <ft:union id="u1" partners="s1 s2" method="glued" connector="3" />
+    </x:expect>
+    <x:expect label="child of the couple: begin free near the middle of the marriage line"
+      test="/ft:graph/ft:descents/ft:descent[@child = 's4']">
+      <ft:descent child="s4" parents="s1 s2" method="geometric" connector="5" distance="0.15" />
+    </x:expect>
+    <x:expect label="child of one parent: glued to the bottom of the parent and the top of the child"
+      test="/ft:graph/ft:descents/ft:descent[@child = 's6']">
+      <ft:descent child="s6" parents="s4" method="glued" connector="7" />
+    </x:expect>
+    <x:expect label="generations: spouses 0, child 1, grandchild 2"
+      test="string-join(/ft:graph/ft:persons/ft:person[@shape = ('1', '2', '4', '6')]/@generation, ' ')"
+      select="'0 0 1 2'" />
+    <x:expect label="the two unlinked Annas are reported as components of their own"
+      test="string-join(/ft:graph/ft:issues/ft:issue[@type = 'unlinked-component']/@persons, ' ')"
+      select="'s8 s9'" />
+    <x:expect label="the empty shape is reported as info" test="/ft:graph/ft:issues/ft:issue[@type = 'empty-shape']/@shape = '10'" />
+    <x:expect label="no unresolved connector" test="empty(/ft:graph/ft:issues/ft:issue[@type = 'unresolved-connector'])" />
+    <x:expect label="graph attributes" test="/ft:graph/(@source, @page-width, @page-height, @generations, @components) ! string()"
+      select="'mini.vsdx', '12', '11', '3', '3'" />
+  </x:scenario>
+
+  <x:scenario label="Relations">
+    <x:scenario label="child: a name matching several boxes is told apart by @shape">
+      <x:variable name="test:relations" as="element()*" select="*"><ft:child name='Anna' shape='8'><ft:parent name='Vnuk'/></ft:child></x:variable>
+      <x:context select="test:vsdx($test:relations)" />
+      <x:expect label="descent from the relations" test="/ft:graph/ft:descents/ft:descent[@child = 's8']">
+        <ft:descent child="s8" parents="s6" method="relations" />
+      </x:expect>
+      <x:expect label="generation follows" test="/ft:graph/ft:persons/ft:person[@shape = '8']/@generation = '3'" />
+      <x:expect label="only the other Anna stays unlinked"
+        test="string-join(/ft:graph/ft:issues/ft:issue[@type = 'unlinked-component']/@persons, ' ')" select="'s9'" />
+    </x:scenario>
+    <x:scenario label="spouses: a name matches the first line or the whole text (no-break space as space)">
+      <x:variable name="test:relations" as="element()*" select="*">
+        <ft:spouses><ft:person name='Syn'/><ft:person name='Anna' shape='9'/></ft:spouses><ft:child name='Anna' shape='8'><ft:parent name='Syn&#xA0;nástupce'/></ft:child></x:variable>
+      <x:context select="test:vsdx($test:relations)" />
+      <x:expect label="marriage from the relations" test="/ft:graph/ft:unions/ft:union[@partners = 's4 s9']">
+        <ft:union id="..." partners="s4 s9" method="relations" />
+      </x:expect>
+      <x:expect label="descent by the whole text" test="/ft:graph/ft:descents/ft:descent[@child = 's8']/@parents = 's4'" />
+      <x:expect label="all linked" test="/ft:graph/@components = '1'" />
+    </x:scenario>
+    <x:scenario label="remove and ignore">
+      <x:variable name="test:relations" as="element()*" select="*">
+        <ft:remove connector='7'/><ft:ignore shape='10'/></x:variable>
+      <x:context select="test:vsdx($test:relations)" />
+      <x:expect label="the link of the removed connector is gone" test="empty(/ft:graph/ft:descents/ft:descent[@child = 's6'])" />
+      <x:expect label="the ignored shape is not reported" test="empty(/ft:graph/ft:issues/ft:issue[@type = 'empty-shape'])" />
+      <x:expect label="the grandchild is now unlinked"
+        test="/ft:graph/ft:issues/ft:issue[@type = 'unlinked-component']/@persons = 's6'" />
+    </x:scenario>
+    <x:scenario label="errors" catch="yes">
+      <x:scenario label="ambiguous name">
+        <x:variable name="test:relations" as="element()*" select="*"><ft:child name='Anna'><ft:parent name='Vnuk'/></ft:child></x:variable>
+        <x:context select="test:vsdx($test:relations)" />
+        <x:expect label="ft:ambiguous-person" test="local-name-from-QName($x:result?err?code)" select="'ambiguous-person'" />
+      </x:scenario>
+      <x:scenario label="unknown name">
+        <x:variable name="test:relations" as="element()*" select="*"><ft:child name='Nikdo'><ft:parent name='Vnuk'/></ft:child></x:variable>
+        <x:context select="test:vsdx($test:relations)" />
+        <x:expect label="ft:unknown-person" test="local-name-from-QName($x:result?err?code)" select="'unknown-person'" />
+      </x:scenario>
+      <x:scenario label="shape and name do not agree">
+        <x:variable name="test:relations" as="element()*" select="*"><ft:child name='Matka' shape='8'><ft:parent name='Vnuk'/></ft:child></x:variable>
+        <x:context select="test:vsdx($test:relations)" />
+        <x:expect label="ft:shape-name-mismatch" test="local-name-from-QName($x:result?err?code)" select="'shape-name-mismatch'" />
+      </x:scenario>
+    </x:scenario>
+  </x:scenario>
+
+</x:description>

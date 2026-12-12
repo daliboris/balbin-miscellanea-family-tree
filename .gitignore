@@ -6,3 +6,6 @@ local.*
 
 # Local notes for Claude Code (loaded automatically, kept out of the repository)
 CLAUDE.local*.md
+
+# XSpec reports and compiled tests
+src/tests/xspec/

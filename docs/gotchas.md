@@ -1,0 +1,53 @@
+# Gotchas
+
+## Visio: what the connection points mean
+
+Found in Tabule I–III (2026-12-12):
+
+- **A marriage line runs from the bottom centre of one spouse to the bottom centre of the other** (an arc below the
+  boxes, `Connections.X3`), not from side to side. The step tells marriages by the edge of the box an end touches
+  (bottom or side on both ends, boxes on one row), not by the name of the connection point.
+- A descent ends on the **top centre** of the child (`Connections.X4`), or is glued to the whole shape
+  (`ToCell="PinX"`); the edge is again computed from the coordinates of the end.
+- **Most children of a couple have a connector whose begin is not glued at all**: it stops a little below the
+  middle of the marriage line (0.05–0.33 in). Some connectors (Tabule II: 84, 128) are glued at **neither** end.
+  Only `Connect` elements record gluing; ends that are not glued must be matched geometrically.
+- A free end may lie near the box of somebody else (Tabule II, connector 99: 0.09 in from the top of Anna
+  Marie). For a connector touching a child's top, the marriage line is therefore tried before snapping the other
+  end to a box.
+
+## Visio: inherited cells
+
+- Cells missing on a page shape come from its **master shape** (`Height` of many boxes: 0.59 in, while most boxes
+  have their own 0.31 in). The inherited height need not be what Visio draws (it is recomputed from the text), so
+  the row test of spouses uses overlapping vertical spans with a slack (`row-tolerance`), not equal top edges.
+- **Master ids are not file names**: master `ID='2'` (Process) is in `master1.xml`. Resolve them through
+  `visio/masters/_rels/masters.xml.rels`.
+
+## Morgana 1.9: spaces in file names
+
+The tables are named `M2_1_Tabule I_02.vsdx` etc. Verified 2026-12-12 with Morgana 1.9 and Calabash 3.1.0:
+
+- `resolve-uri(encode-for-uri($name), $folder)` and `p:urify` in Morgana decode `%20` back to a space, and `p:load`
+  / `p:store` then reject the URI (`err:XD0064`, "not a valid URI"). File URIs are therefore joined as strings
+  (`$folder-uri || encode-for-uri($name)`, the folder URI ending with `/`), and `bft:read-vsdx` encodes spaces
+  again after `p:urify`.
+- `include-filter` of `p:directory-list` is matched in Morgana against the URI (space = `%20`), in Calabash against
+  the name: `Tabule II_` found nothing in Morgana. The pipeline lists all files and filters `c:file/@name` itself.
+
+## Calabash 3.1.0: nodes in a text value template of `p:inline`
+
+`<p:inline><ft:table>{$graph//ft:issue}</ft:table></p:inline>` inserts the issues as elements in Morgana but only
+their text in Calabash. The summary adds them with `p:insert` instead.
+
+## Calabash 3.1.0: output encoding
+
+The Calabash wrappers run Java with `-Dfile.encoding=COMPAT`, so serialized output defaults to windows-1250. The
+result port and `p:store` set `'encoding' : 'UTF-8'` explicitly.
+
+## XSpec: global variables need `run-as="external"`
+
+`vsdx-to-graph.xsl` reads the drawing through global variables (`/ft:vsdx`). In the default mode XSpec applies
+templates to the context without a global context item; `run-as="external"` runs a separate transformation with
+the context as its source. Relations are passed to the helper `test:vsdx()` through `x:variable` (XPath has no
+element constructors).

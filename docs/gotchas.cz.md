@@ -1,0 +1,54 @@
+<!-- source-version: 2026-12-12T17:19:44 -->
+# Úskalí
+
+## Visio: co znamenají body připojení
+
+Zjištěno v tabulích I–III (2026-12-12):
+
+- **Manželská čára vede ze středu spodní hrany jednoho manžela do středu spodní hrany druhého** (oblouk pod
+  rámečky, `Connections.X3`), ne z boku do boku. Krok pozná manželství podle hrany rámečku, které se konec dotýká
+  (na obou koncích spodek nebo bok, rámečky na jednom řádku), ne podle názvu bodu připojení.
+- Spojnice k potomkovi končí na **středu horní hrany** dítěte (`Connections.X4`), nebo je připojená k celému tvaru
+  (`ToCell="PinX"`); hrana se opět počítá ze souřadnic konce.
+- **Většina dětí páru má spojnici, jejíž začátek není připojený vůbec**: končí kousek pod středem manželské čáry
+  (0,05–0,33 palce). Některé spojnice (tabule II: 84, 128) nejsou připojené na **žádném** konci. Připojení
+  zaznamenávají jen elementy `Connect`; nepřipojené konce je třeba párovat geometricky.
+- Volný konec může ležet blízko rámečku někoho jiného (tabule II, spojnice 99: 0,09 palce od horní hrany Anny
+  Marie). U spojnice dotýkající se horní hrany dítěte se proto nejdřív zkouší manželská čára a teprve potom
+  přichycení druhého konce k rámečku.
+
+## Visio: zděděné buňky
+
+- Buňky, které tvaru na stránce chybějí, pocházejí z **tvaru předlohy** (`Height` mnoha rámečků: 0,59 palce,
+  zatímco většina rámečků má vlastních 0,31 palce). Zděděná výška nemusí odpovídat tomu, co Visio nakreslí
+  (přepočítává ji podle textu), proto zkouška řádku manželů používá překrývající se svislé rozsahy s rezervou
+  (`row-tolerance`), ne shodné horní hrany.
+- **Id předloh nejsou názvy souborů**: předloha `ID='2'` (Process) je v `master1.xml`. Rozlišují se přes
+  `visio/masters/_rels/masters.xml.rels`.
+
+## Morgana 1.9: mezery v názvech souborů
+
+Tabule se jmenují `M2_1_Tabule I_02.vsdx` atd. Ověřeno 2026-12-12 v Morganě 1.9 a Calabashi 3.1.0:
+
+- `resolve-uri(encode-for-uri($name), $folder)` a `p:urify` v Morganě dekódují `%20` zpět na mezeru a `p:load`
+  / `p:store` pak URI odmítnou (`err:XD0064`, „not a valid URI“). URI souborů se proto skládají jako řetězce
+  (`$folder-uri || encode-for-uri($name)`, URI složky končí `/`) a `bft:read-vsdx` po `p:urify` mezery znovu
+  zakóduje.
+- `include-filter` kroku `p:directory-list` porovnává Morgana s URI (mezera = `%20`), Calabash s názvem:
+  `Tabule II_` v Morganě nenašel nic. Pipeline vypíše všechny soubory a `c:file/@name` filtruje sama.
+
+## Calabash 3.1.0: uzly v šabloně textové hodnoty v `p:inline`
+
+`<p:inline><ft:table>{$graph//ft:issue}</ft:table></p:inline>` vloží problémy v Morganě jako elementy, v Calabashi
+jen jejich text. Přehled je proto přidává krokem `p:insert`.
+
+## Calabash 3.1.0: kódování výstupu
+
+Wrappery Calabashe spouštějí Javu s `-Dfile.encoding=COMPAT`, takže serializovaný výstup má výchozí kódování
+windows-1250. Výstupní port i `p:store` nastavují `'encoding' : 'UTF-8'` výslovně.
+
+## XSpec: globální proměnné potřebují `run-as="external"`
+
+`vsdx-to-graph.xsl` čte kresbu přes globální proměnné (`/ft:vsdx`). Ve výchozím režimu XSpec aplikuje šablony na
+kontext bez globální kontextové položky; `run-as="external"` spustí samostatnou transformaci s kontextem jako
+zdrojem. Vazby se pomocné funkci `test:vsdx()` předávají přes `x:variable` (XPath nemá konstruktory elementů).
