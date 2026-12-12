@@ -1,0 +1,8 @@
+# Local results and intermediate debug output
+src/result/
+_/**
+
+local.*
+
+# Local notes for Claude Code (loaded automatically, kept out of the repository)
+CLAUDE.local*.md
