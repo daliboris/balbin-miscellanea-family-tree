@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  EN: Tests of xslt/tei-to-svg.xsl on the minimal TEI data/mini.tei.xml (Otec + Matka → Syn; Snacha, without
+      parents, married to Syn and listed before him → Vnuk; Syn alone → Královské potomstvo, a personGrp) and on
+      small inline trees. The tests check properties of the layout (levels, order, gaps, centring, lines), not
+      exact coordinates. run-as="external": the stylesheet reads the TEI through global variables.
+  CS: Testy xslt/tei-to-svg.xsl nad minimálním TEI data/mini.tei.xml (Otec + Matka → Syn; Snacha bez rodičů,
+      provdaná za Syna a uvedená před ním → Vnuk; Syn sám → Královské potomstvo, personGrp) a nad malými
+      rodokmeny zapsanými přímo zde. Testy ověřují vlastnosti rozvržení (úrovně, pořadí, mezery, centrování,
+      čáry), ne přesné souřadnice. run-as="external": stylesheet čte TEI přes globální proměnné.
+-->
+<x:description xmlns:x="http://www.jenitennison.com/xslt/xspec"
+  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+  xmlns:svg="http://www.w3.org/2000/svg"
+  xmlns:ft="https://www.daliboris.cz/ns/family-tree"
+  xmlns:test="https://www.daliboris.cz/ns/family-tree/test"
+  xmlns="http://www.tei-c.org/ns/1.0"
+  stylesheet="../xslt/tei-to-svg.xsl"
+  run-as="external">
+
+  <x:helper stylesheet="tei-to-svg-helper.xsl" />
+
+  <x:scenario label="The minimal TEI with the default parameters">
+    <x:context href="data/mini.tei.xml" />
+    <x:expect label="an svg with the id and the title of the table, its size as the viewBox"
+      test="let $svg := /svg:svg return ($svg/@id, $svg/svg:title, $svg/@viewBox = '0 0 ' || $svg/@width || ' '
+        || $svg/@height) ! string()"
+      select="'t4', 'Tabule IV', 'true'" />
+    <x:expect label="the font as presentation attributes"
+      test="exists(/svg:svg/@font-family) and /svg:svg/@font-size = '14'" />
+    <x:expect label="one box per person, with its id and generation; a personGrp is ft-group"
+      test="//svg:g[svg:rect] ! (@id || ' ' || @class || ' ' || @data-generation)"
+      select="'t4-p1 ft-person 1', 't4-p2 ft-person 1', 't4-p5 ft-person 2', 't4-p4 ft-person 2',
+        't4-p6 ft-person 3', 't4-p7 ft-group 3'" />
+    <x:expect label="the lines of the text (lb) kept, the whole text as the tooltip"
+      test="//svg:g[@id = 't4-p4'] ! (svg:title, svg:text/svg:tspan) ! string()"
+      select="'Syn nástupce', 'Syn', 'nástupce'" />
+    <x:expect label="the boxes of a level have one top and one height; each level below the previous one"
+      test="every $g in 1 to 3 satisfies count(distinct-values(test:boxes($x:result)[?level = $g] ! (?y, ?h))) le 2
+        and (every $b in test:boxes($x:result)[?level = $g + 1] satisfies
+          $b?y gt max(test:boxes($x:result)[?level = $g] ! (?y + ?h)))" />
+    <x:expect label="the level with two lines is higher"
+      test="test:box($x:result, 't4-p4')?h gt test:box($x:result, 't4-p1')?h" />
+    <x:expect label="the order within a level is that of the TEI"
+      test="test:box($x:result, 't4-p1')?x lt test:box($x:result, 't4-p2')?x and test:box($x:result, 't4-p5')?x lt test:box($x:result, 't4-p4')?x
+        and test:box($x:result, 't4-p6')?x lt test:box($x:result, 't4-p7')?x" />
+    <x:expect label="spouses are $spouse-gap (32) apart, the spouse without parents in the unit of the other"
+      test="(test:box($x:result, 't4-p2')?x - test:box($x:result, 't4-p1')?right, test:box($x:result, 't4-p4')?x - test:box($x:result, 't4-p5')?right)"
+      select="32e0, 32e0" />
+    <x:expect label="boxes are at least the minimum width (120) wide, wider for a longer text"
+      test="test:box($x:result, 't4-p1')?w = 120 and test:box($x:result, 't4-p7')?w gt 120" />
+    <x:expect label="no boxes of a level overlap; other neighbours at least $box-gap (24) apart"
+      test="every $g in 1 to 3 satisfies (let $b := sort(test:boxes($x:result)[?level = $g], (), function ($b) {$b?x})
+        return every $i in 2 to count($b) satisfies $b[$i]?x - $b[$i - 1]?right ge 24)" />
+    <x:expect label="children under the parent with parents: the head above the middle of its children"
+      test="let $b := test:box($x:result, ?) return (test:near($b('t4-p1')?cx, $b('t4-p4')?cx),
+        test:near($b('t4-p4')?cx, ($b('t4-p6')?cx + $b('t4-p7')?cx) div 2))"
+      select="true(), true()" />
+    <x:expect label="a straight marriage line between neighbouring spouses, at the middle of their boxes"
+      test="//svg:path[contains-token(@class, 'ft-spouse')] ! (@data-mutual || ': ' || @d)"
+      select="'#t4-p1 #t4-p2: M ' || test:box($x:result, 't4-p1')?right || ' ' || test:box($x:result, 't4-p1')?cy || ' H '
+          || test:box($x:result, 't4-p2')?x,
+        '#t4-p5 #t4-p4: M ' || test:box($x:result, 't4-p5')?right || ' ' || test:box($x:result, 't4-p5')?cy || ' H '
+          || test:box($x:result, 't4-p4')?x" />
+    <x:expect label="one family per set of parents, one line of descent per child, ending at its top with an arrow"
+      test="//svg:g[@class = 'ft-family'] ! (@data-active || ' → ' || string-join(svg:path[@data-passive] !
+        (@data-passive || (if (ends-with(@d, ' V ' || test:box($x:result, substring(@data-passive, 2))?y) and
+          @marker-end = 'url(#t4-ft-arrow)') then '' else ' wrong')), ' '))"
+      select="'#t4-p1 #t4-p2 → #t4-p4', '#t4-p5 #t4-p4 → #t4-p6', '#t4-p4 → #t4-p7'" />
+    <x:expect label="the descent of a couple starts at the middle of the marriage line, of a single parent at the
+      bottom centre"
+      test="//svg:g[@class = 'ft-family'] ! substring-before(svg:path[contains-token(@class, 'ft-descent-trunk')]/@d,
+        ' V')"
+      select="'M ' || (test:box($x:result, 't4-p1')?right + test:box($x:result, 't4-p2')?x) div 2 || ' ' || test:box($x:result, 't4-p1')?cy,
+        'M ' || (test:box($x:result, 't4-p5')?right + test:box($x:result, 't4-p4')?x) div 2 || ' ' || test:box($x:result, 't4-p5')?cy,
+        'M ' || test:box($x:result, 't4-p4')?cx || ' ' || test:box($x:result, 't4-p4')?bottom" />
+    <x:expect label="the arrow marker with the id of the table" test="string(//svg:marker/@id)" select="'t4-ft-arrow'" />
+    <x:expect label="the drawing starts at the margin (16) and ends at the margin"
+      test="(min(test:boxes($x:result) ! ?x), xs:double(/svg:svg/@width) - max(test:boxes($x:result) ! ?right),
+        xs:double(/svg:svg/@height) - max(test:boxes($x:result) ! ?bottom), min(test:boxes($x:result) ! ?y))"
+      select="16e0, 16e0, 16e0, 16e0" />
+  </x:scenario>
+
+  <x:scenario label="Children under the marriage, without arrows, other sizes">
+    <x:param name="children-under" select="'marriage'" />
+    <x:param name="arrows" select="false()" />
+    <x:param name="font-size" select="20e0" />
+    <x:param name="spouse-gap" select="10e0" />
+    <x:context href="data/mini.tei.xml" />
+    <x:expect label="the middle of the marriage line of the parents above their only child"
+      test="test:near((test:box($x:result, 't4-p1')?right + test:box($x:result, 't4-p2')?x) div 2,
+        test:box($x:result, 't4-p4')?cx)" />
+    <x:expect label="the spouse gap and the font size taken over"
+      test="(test:box($x:result, 't4-p2')?x - test:box($x:result, 't4-p1')?right, string(/svg:svg/@font-size))"
+      select="10e0, '20'" />
+    <x:expect label="no arrows" test="empty(//svg:marker) and empty(//@marker-end)" />
+  </x:scenario>
+
+  <x:scenario label="A long text in a narrow box">
+    <x:param name="box-max-width" select="140e0" />
+    <x:context>
+      <TEI xml:id="t9"><text><body><listPerson type="family-tree">
+        <listPerson type="generation" n="1"><person xml:id="a"><persName>Potomstvo rodu Condé a téhož původu ve
+          Francii všechna knížata</persName></person></listPerson>
+      </listPerson></body></text></TEI>
+    </x:context>
+    <x:expect label="wrapped into lines within the box, the words in their order"
+      test="let $lines := //svg:tspan ! string() return (count($lines) gt 2, string-join($lines, ' '),
+        test:box($x:result, 'a')?w le 140)"
+      select="true(), 'Potomstvo rodu Condé a téhož původu ve Francii všechna knížata', true()" />
+  </x:scenario>
+
+  <x:scenario label="Two trees without a link">
+    <x:context>
+      <TEI xml:id="t8"><text><body><listPerson type="family-tree">
+        <listPerson type="generation" n="1">
+          <person xml:id="a"><persName>A</persName></person>
+          <person xml:id="b"><persName>B</persName></person>
+        </listPerson>
+        <listPerson type="generation" n="2">
+          <person xml:id="c"><persName>C</persName></person>
+          <person xml:id="d"><persName>D</persName></person>
+        </listPerson>
+        <listRelation>
+          <relation name="parent" active="#a" passive="#c" />
+          <relation name="parent" active="#b" passive="#d" />
+        </listRelation>
+      </listPerson></body></text></TEI>
+    </x:context>
+    <x:expect label="side by side in the order of the TEI, $box-gap (24) apart, each child under its parent"
+      test="(test:box($x:result, 'b')?x - test:box($x:result, 'a')?right, test:box($x:result, 'd')?x - test:box($x:result, 'c')?right,
+        test:near(test:box($x:result, 'a')?cx, test:box($x:result, 'c')?cx),
+        test:near(test:box($x:result, 'b')?cx, test:box($x:result, 'd')?cx))"
+      select="24e0, 24e0, true(), true()" />
+  </x:scenario>
+
+  <x:scenario label="Spouses with another box between them (both with parents in the table)">
+    <x:context>
+      <TEI xml:id="t7"><text><body><listPerson type="family-tree">
+        <listPerson type="generation" n="1">
+          <person xml:id="p"><persName>P</persName></person>
+        </listPerson>
+        <listPerson type="generation" n="2">
+          <person xml:id="a"><persName>A</persName></person>
+          <person xml:id="x"><persName>X</persName></person>
+          <person xml:id="b"><persName>B</persName></person>
+        </listPerson>
+        <listPerson type="generation" n="3">
+          <person xml:id="c"><persName>C</persName></person>
+        </listPerson>
+        <listRelation>
+          <relation name="spouse" mutual="#a #b" />
+          <relation name="parent" active="#p" passive="#a" />
+          <relation name="parent" active="#p" passive="#x" />
+          <relation name="parent" active="#p" passive="#b" />
+          <relation name="parent" active="#a #b" passive="#c" />
+        </listRelation>
+      </listPerson></body></text></TEI>
+    </x:context>
+    <x:expect label="a bracket below the spouses: from bottom centre to bottom centre, $level-gap div 4 (11) below"
+      test="string(//svg:path[@data-mutual = '#a #b']/@d)"
+      select="'M ' || test:box($x:result, 'a')?cx || ' ' || test:box($x:result, 'a')?bottom || ' V ' || test:box($x:result, 'a')?bottom + 11
+        || ' H ' || test:box($x:result, 'b')?cx || ' V ' || test:box($x:result, 'b')?bottom" />
+    <x:expect label="the descent of the couple starts in the middle of the bracket"
+      test="substring-before(//svg:g[@data-active = '#a #b']/svg:path[1]/@d, ' V')"
+      select="'M ' || (test:box($x:result, 'a')?cx + test:box($x:result, 'b')?cx) div 2 || ' ' || test:box($x:result, 'a')?bottom + 11" />
+  </x:scenario>
+
+  <x:scenario label="Unknown value of children-under" catch="yes">
+    <x:param name="children-under" select="'middle'" />
+    <x:context href="data/mini.tei.xml" />
+    <x:expect label="error ft:children-under" test="$x:result?err?code"
+      select="xs:QName('ft:children-under')" />
+  </x:scenario>
+
+</x:description>

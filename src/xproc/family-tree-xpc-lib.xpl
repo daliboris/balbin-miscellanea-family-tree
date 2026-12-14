@@ -10,9 +10,9 @@
 
   <p:documentation>
     <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">Steps converting the Visio family trees of the
-      Miscellanea (VSDX) into a family tree graph and into TEI; later into SVG (see docs/design.md).</p>
+      Miscellanea (VSDX) into a family tree graph, into TEI and from TEI into SVG (see docs/design.md).</p>
     <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs">Kroky převádějící rodokmeny Miscellaneí z Visia (VSDX)
-      na graf rodokmenu a do TEI; později do SVG (viz docs/design.md).</p>
+      na graf rodokmenu, do TEI a z TEI do SVG (viz docs/design.md).</p>
   </p:documentation>
 
   <p:declare-step type="bft:read-vsdx">
@@ -360,6 +360,94 @@
       <p:with-option name="edition" select="$edition" />
       <p:with-option name="debug-path" select="$debug-path" />
     </bft:vsdx-directory-to-graph>
+  </p:declare-step>
+
+  <p:declare-step type="bft:tei-to-svg">
+    <p:documentation>
+      <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">Checks the TEI document of a table (from
+        <code>bft:graph-to-tei</code>, possibly corrected by hand) with <code>schematron/tei.sch</code> and draws
+        it as a standalone SVG (see <code>xslt/tei-to-svg.xsl</code>). The SVG is made even if checks fail. Port
+        <code>report</code>: the SVRL report of the check. The XSLT parameters (font, sizes, gaps) are taken from
+        <code>parameters</code>.</p>
+      <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs">Zkontroluje dokument TEI tabule (z
+        <code>bft:graph-to-tei</code>, případně ručně opravený) pomocí <code>schematron/tei.sch</code> a nakreslí
+        ho jako samostatné SVG (viz <code>xslt/tei-to-svg.xsl</code>). SVG vznikne i při neúspěšných kontrolách.
+        Port <code>report</code>: zpráva SVRL z kontroly. Parametry XSLT (písmo, rozměry, mezery) se berou z
+        <code>parameters</code>.</p>
+    </p:documentation>
+    <p:input port="source" primary="true" />
+    <p:output port="result" primary="true" />
+    <p:output port="report" pipe="report@validate" />
+    <p:option name="parameters" as="map(xs:QName, item()*)?" />
+
+    <p:validate-with-schematron name="validate" assert-valid="false">
+      <p:with-input port="schema" href="../schematron/tei.sch" />
+    </p:validate-with-schematron>
+    <p:xslt>
+      <p:with-input port="stylesheet" href="../xslt/tei-to-svg.xsl" />
+      <p:with-option name="parameters" select="($parameters, map{})[1]" />
+    </p:xslt>
+  </p:declare-step>
+
+  <p:declare-step type="bft:tei-directory-to-svg">
+    <p:documentation>
+      <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">Draws every TEI document of a table in a folder
+        (<code>&lt;name&gt;.xml</code>, the Schematron reports <code>&lt;name&gt;.svrl.xml</code> left out) as
+        SVG (<code>bft:tei-to-svg</code>) and stores <code>&lt;name&gt;.svg</code> in
+        <code>svg-directory</code>. The result is a summary (<code>ft:summary</code>) with one
+        <code>ft:svg</code> per table: the size of the drawing, the number of boxes and levels and the failed
+        checks of the TEI.</p>
+      <p xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs">Nakreslí každý dokument TEI tabule ve složce
+        (<code>&lt;název&gt;.xml</code>, zprávy Schematronu <code>&lt;název&gt;.svrl.xml</code> vynechá) jako SVG
+        (<code>bft:tei-to-svg</code>) a uloží <code>&lt;název&gt;.svg</code> do <code>svg-directory</code>.
+        Výsledkem je přehled (<code>ft:summary</code>) s jedním <code>ft:svg</code> na tabuli: rozměry kresby,
+        počet rámečků a úrovní a neúspěšné kontroly TEI.</p>
+    </p:documentation>
+    <p:output port="result" />
+    <p:option name="tei-directory" as="xs:string" required="true" />
+    <p:option name="svg-directory" as="xs:string" required="true" />
+    <p:option name="include-filter" as="xs:string" required="true" />
+    <p:option name="parameters" as="map(xs:QName, item()*)?" />
+    <p:option name="base-uri" as="xs:anyURI" select="static-base-uri()" />
+
+    <!-- file URIs joined as strings, not by resolve-uri (see bft:vsdx-directory-to-graph) -->
+    <p:variable name="tei-uri" as="xs:anyURI" select="p:urify($tei-directory || '/', $base-uri)" />
+    <p:variable name="svg-uri" as="xs:anyURI" select="p:urify($svg-directory || '/', $base-uri)" />
+
+    <!-- the file names are filtered here, not by include-filter of p:directory-list (see
+         bft:vsdx-directory-to-graph) -->
+    <p:directory-list path="{$tei-uri}" max-depth="1" />
+    <p:for-each>
+      <p:with-input select="//c:file[matches(@name, '\.xml$', 'i')][not(matches(@name, '\.svrl\.xml$', 'i'))]
+        [matches(@name, $include-filter)]" />
+      <p:variable name="file-name" as="xs:string" select="string(/c:file/@name)" />
+      <p:variable name="name" as="xs:string" select="replace($file-name, '\.xml$', '', 'i')" />
+      <p:variable name="svg-file-uri" as="xs:anyURI" select="$svg-uri || encode-for-uri($name) || '.svg'" />
+
+      <p:load href="{$tei-uri || encode-for-uri($file-name)}" />
+      <bft:tei-to-svg name="svg">
+        <p:with-option name="parameters" select="$parameters" />
+      </bft:tei-to-svg>
+      <!-- no indentation inside text: whitespace between the tspans would shift the centred lines -->
+      <p:store href="{$svg-file-uri}" serialization="map{'indent' : true(), 'encoding' : 'UTF-8',
+        'suppress-indentation' : QName('http://www.w3.org/2000/svg', 'text')}" />
+
+      <p:variable name="svg" select="." pipe="result@svg" />
+      <p:variable name="svrl" select="." pipe="report@svg" />
+      <p:identity>
+        <p:with-input>
+          <p:inline exclude-inline-prefixes="#all"><ft:svg source="{$file-name}" svg="{$svg-file-uri}"
+              width="{$svg/*/@width}" height="{$svg/*/@height}"
+              boxes="{count($svg//*:g[@class = ('ft-person', 'ft-group')])}"
+              levels="{count(distinct-values($svg//*:g/@data-generation))}"
+              failed-checks="{count($svrl//svrl:failed-assert)}" /></p:inline>
+        </p:with-input>
+      </p:identity>
+      <p:insert match="/ft:svg" position="last-child">
+        <p:with-input port="insertion" select="//svrl:failed-assert" pipe="report@svg" />
+      </p:insert>
+    </p:for-each>
+    <p:wrap-sequence wrapper="ft:summary" />
   </p:declare-step>
 
 </p:library>

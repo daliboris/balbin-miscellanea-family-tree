@@ -1,7 +1,7 @@
 # Design: Visio family trees → TEI → SVG
 
-Status: agreed with the user on 2026-12-12. Stages 1 and 2 implemented on 2026-12-12 (see `changes.md`); the
-sections below are updated with what they found.
+Status: agreed with the user on 2026-12-12. Stages 1 and 2 implemented on 2026-12-12, stage 3 (SVG) on
+2026-12-14 (see `changes.md`); the sections below are updated with what they found.
 
 ## Pipeline
 
@@ -24,16 +24,16 @@ sections below are updated with what they found.
 
 - `src/xproc/family-tree-xpc-lib.xpl` – library, steps `bft:*`;
 - `src/run/vsdx-to-graph.xpl` (stage 1), `src/run/vsdx-to-tei.xpl` (stage 2: VSDX → graph → TEI in one run),
-  `src/run/tei-to-svg.xpl` (planned) – entry pipelines;
-- `src/xslt/` – `vsdx-to-graph.xsl`, `graph-to-tei.xsl`, `tei-to-svg.xsl` (planned);
+  `src/run/tei-to-svg.xpl` (stage 3: TEI → SVG) – entry pipelines;
+- `src/xslt/` – `vsdx-to-graph.xsl`, `graph-to-tei.xsl`, `tei-to-svg.xsl`;
 - `src/schematron/` – checks of the graph (`graph.sch`) and of the TEI (`tei.sch`); errors in a
   `.relations.xml` file are raised by `vsdx-to-graph.xsl` (unknown or ambiguous name, shape and name not
   agreeing);
 - `src/scripts/` – `.ps1` + `.sh` launchers;
 - `src/tests/` – XSpec on a small hand-made drawing (`data/mini.vsdx.xml`), graph (`data/mini.graph.xml`) and
-  TEI (`data/mini.tei.xml`).
+  TEI (`data/mini.tei.xml`, also the input of the SVG tests).
 - Outputs: `../local/family-tree/output/{graph,tei,svg}`; reports of unresolved links there too. In `tei/`:
-  `<name>.xml` (the TEI) and `<name>.svrl.xml` (its Schematron report).
+  `<name>.xml` (the TEI) and `<name>.svrl.xml` (its Schematron report); in `svg/`: `<name>.svg`.
 
 ## Reading the VSDX (observed in Tabule I–III, 2026-12-12)
 
@@ -199,24 +199,63 @@ The tables are part of the digital edition together with the paragraphs that des
 
 ## SVG
 
-- Layout computed anew: fixed row height per level, box width estimated from the text length (no font metrics
-  in XSLT), marriage as a horizontal line between the spouses, descent from its midpoint to a horizontal bus
-  above the children.
-- **Size and font are set by the user of the pipeline** (user's decision, 2026-12-12), tuned by experience with
-  the output in the app: options of `tei-to-svg.xpl` (and its scripts) with defaults in the entry pipeline, at
-  least the font family, the font size and the average character width (as a fraction of the font size, the
-  basis of the box width estimate), plus the spacing (padding, gaps between boxes and between levels). The font
-  goes into the SVG as presentation attributes/CSS, the estimate of the box widths uses the same values.
-- Stable `id`s and `class`es (styling in CSS, to match Jinks), `<title>` for tooltips, `viewBox` for scaling.
+Implemented on 2026-12-14 by `tei-to-svg.xsl` (step `bft:tei-to-svg`, which first checks the TEI with `tei.sch`;
+the SVG is made even if checks fail, the failed checks are in the summary).
+
+- **Input: the TEI only.** Level of a box = its generation (`listPerson type="generation"`), order within a level
+  = the order of the TEI; nothing is taken from the Visio coordinates.
+- **Layout (tidy tree over units).** A *unit* is a person with the spouses that have no parents in the table
+  (married into the family), in the order of the TEI; two parentless spouses form one unit headed by the first.
+  The units form a tree: the children of a unit are the units of the children of its descents (a child with
+  more descents is placed by the first). Each subtree is laid out relative to its own origin and keeps its
+  *outline* (left and right edge on each level); sibling subtrees are placed from left to right, each shifted as
+  little as possible so that on every level they share it starts `box-gap` after the previous ones. A unit is
+  then centred above its children: by default its head (the parent with parents in the table) above the middle
+  between the first and the last child, so the line of blood stays straight as in the Visio drawings
+  (parameter `children-under` = `parent`); with `marriage` the middle of the marriage line is centred instead,
+  which shifts every married generation sideways (tried on Tabule II: the tree became 1373 instead of 887 px
+  wide and drifted to the right). Several roots (unlinked parts) are placed side by side in the same way.
+- **Known limit:** spouses that both have parents in the table are in different units; their marriage is drawn
+  as a bracket below the boxes (from bottom centre to bottom centre) when another box stands between them. Units
+  are kept together, so couples listed interleaved in the TEI (A, X, B, Z with A+B and X+Z, both couples
+  without parents) come out as A, B, X, Z. Neither occurs in Tabule I–III.
+- **Boxes:** the text of `persName`, its `lb` kept as line breaks and the lines wrapped greedily at spaces to
+  `box-max-width`; width = the longest line + padding, at least `box-min-width`. There are no font metrics in
+  XSLT: the width of a text is estimated per character from `char-width` (average lowercase letter as a
+  fraction of the font size; narrow letters, punctuation and spaces count 0.55, capitals 1.3, m/w 1.5). All boxes
+  of a level have the height of the highest one (the most lines), the lines are centred vertically
+  (`dominant-baseline="central"`).
+- **Lines:** a marriage is a horizontal line at the middle of the boxes between neighbouring spouses. A descent
+  of a couple drops from the middle of their marriage line, of a single parent from its bottom centre, to a
+  horizontal bus halfway between the levels; from the bus a line goes down to the top of each child, with an
+  arrow (parameter `arrows`). One bus per set of parents.
+- **Sizes and font are set by the user of the pipeline** (user's decision, 2026-12-12): options of
+  `tei-to-svg.xpl` with the defaults in the entry pipeline (`font-family`, `font-size`, `char-width`,
+  `line-height`, `padding`, `box-min-width`, `box-max-width`, `box-gap`, `spouse-gap`, `level-gap`,
+  `children-under`), merged into the map of XSLT parameters; other parameters (`margin`, `arrows`) through the
+  option `parameters`, the explicit options win. The scripts `tei-to-svg.ps1`/`.sh` have them all. Sizes are SVG
+  user units (px). The stylesheet has the same defaults for XSpec and direct runs. Default font: the system
+  sans-serif stack of the Pico CSS used by the Jinks app (`system-ui, 'Segoe UI', Roboto, …`), 14 px.
+- **Output:** `<svg>` with `id` = the id of the TEI root, `width`/`height` and `viewBox` (scalable), `font-family`
+  and `font-size` as presentation attributes, `<title>` = the title of the table, default colours in `<style>`
+  (blue `#4472c4` as in the PDFs; groups filled light). Classes have the prefix `ft-`: `ft-tree`, `ft-person` /
+  `ft-group` (a `g` per box with `id` = the `xml:id` of the person, `data-generation`, `data-corresp` = the
+  link to the edition text, `<title>` = the whole text as a tooltip, `rect.ft-box`, `text.ft-text` with one
+  `tspan` per line), `ft-spouse` (`data-mutual`), `ft-family` (`data-active`) with `ft-descent-trunk` and
+  `ft-descent` (`data-passive`). The arrow marker has the id `<table id>-ft-arrow`, unique if several tables are
+  on one page. Coordinates are rounded to one decimal place.
+- **Results (2026-12-14, defaults):** Tabule I 747 × 1918 px (33 boxes, 24 levels), Tabule II 887 × 1076 (29,
+  12), Tabule III 1929 × 1111 (51, 12); compared visually with the PDFs: same connections and levels, the line of
+  blood vertical as in Visio. Morgana 1.9 and Calabash 3.1 give equal SVG (`deep-equal`).
 - In Jinks the SVG is a **standalone file** (user's decision, 2026-12-12), not inlined into the page; how it is
   referenced (e.g. from the TEI of the table) and displayed is worked out in stage 4 after examining
-  `../balbin-miscellanea-web-app`.
+  `../balbin-miscellanea-web-app`. The ids and `data-corresp` are meant for linking the boxes to the text there.
 
 ## Stages
 
 1. Reading the VSDX, the graph, the report of unresolved links, `.relations.xml` (done 2026-12-12).
 2. TEI (incl. Schematron) (done 2026-12-12).
-3. SVG from TEI, compared visually with the PDFs.
+3. SVG from TEI, compared visually with the PDFs (done 2026-12-14).
 4. Integration into Jinks.
 5. Later: splitting of the shape text, links to the person register.
 

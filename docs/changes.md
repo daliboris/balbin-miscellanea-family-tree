@@ -63,3 +63,24 @@
   its mention in the text. All 113 boxes linked (108 names, 4 paragraphs, Barbora of Tabule III missing in the
   edition); zero issues and failed checks, TEI valid against `tei_all`, Morgana = Calabash. Also fixed the
   examples `'Tabule II_'` of `vsdx-to-graph` (file names now use underscores).
+
+## 2026-12-14 – Stage 3: TEI → SVG
+
+- **Request:** start the conversion of the TEI into SVG (stage 3 of `docs/design.md`).
+- **What:**
+  - `src/xslt/tei-to-svg.xsl`: a standalone SVG per table, levels = generations, order within a level from the
+    TEI; tidy-tree layout of units (a person with the spouses married into the family) with outlines per level;
+    boxes sized from the estimated text width, lines wrapped; marriage lines, descents over a bus with arrows;
+    stable ids (`xml:id` of the persons), `ft-` classes, `data-corresp`, tooltips, `viewBox`; parameters for the
+    font, sizes and gaps, `children-under` (`parent` | `marriage`), `margin`, `arrows`;
+  - library: steps `bft:tei-to-svg` (Schematron `tei.sch` + XSLT, SVRL on port `report`) and
+    `bft:tei-directory-to-svg` (all TEI documents of a folder, `<name>.svg` stored, summary `ft:svg` per table);
+  - entry pipeline `src/run/tei-to-svg.xpl` (layout options with defaults, merged into `parameters`), launchers
+    `src/scripts/tei-to-svg.ps1` / `.sh`;
+  - XSpec tests `src/tests/tei-to-svg.xspec` (helper `tei-to-svg-helper.xsl`) on `data/mini.tei.xml` and inline
+    trees.
+- **Why / result:** the SVG for the web edition is made from the TEI (possibly corrected by hand) with sizes the
+  user can tune. All three tables drawn without failed checks; compared with the PDFs the connections and levels
+  agree. Children are centred under the parent with parents by default: centring them under the marriage line
+  made Tabule II drift sideways (1373 instead of 887 px wide), unlike the Visio drawings. Morgana 1.9 and Calabash
+  3.1 give equal SVG (`deep-equal`).

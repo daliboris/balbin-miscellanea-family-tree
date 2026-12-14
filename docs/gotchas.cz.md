@@ -1,4 +1,4 @@
-<!-- source-version: 2026-12-12T21:50:00 -->
+<!-- source-version: 2026-12-14T13:38:11 -->
 # Úskalí
 
 ## Visio: co znamenají body připojení
@@ -65,7 +65,10 @@ XPath `||` selže stejně. Skripty proto znaky zvláštní pro cmd (`| & < > ^ %
 ## XSpec: vložený kontext a Schematron s globálními proměnnými
 
 - Vložený `x:context` (s `run-as="external"`) předá stylesheetu element, takže šablona `match="/"` se nespustí;
-  `graph-to-tei.xsl` proto páruje `/ft:graph`.
+  `graph-to-tei.xsl` proto páruje `/ft:graph`, `tei-to-svg.xsl` `/ | tei:TEI` (jinak běží vestavěné šablony
+  a výsledkem jsou rámečky bez `svg`).
+- `x:expect/@select` nemá kontextovou položku (XPDY0002): očekávaná hodnota počítaná z výsledku musí použít
+  `$x:result`, ne `.` (`@test` má výsledek jako kontext).
 - `tei.sch` má globální `sch:let` čtoucí dokument (`/tei:TEI/…`); XSpec je vyhodnotí bez kontextové položky
   (XPDY0002), pokud test neběží s `run-as="external"`. Testy Schematronu se spouštějí `xspec.bat -s`.
 
@@ -85,3 +88,24 @@ jehož větve nemají `p:output`, nemá výsledek; dokument, který mají číst
 - Ve verzi `tei/` edice jsou poznámky překladatele uvnitř odstavce jako `<note>` (v `jinn-tap/` jen `<anchor>`);
   jejich text obsahuje pomlčky („1588–1646“), které by odstavec rozdělily na části, když pomlčky slouží jako
   oddělovače. Při dělení poznámky vynechte.
+
+## SVG: mezery mezi `tspan` posouvají vystředěné řádky
+
+`tei-to-svg.xsl` zapisuje řádky rámečku jako `tspan` s vlastním `x` a `text-anchor="middle"`. Odsazená
+serializace mezi ně vloží konce řádků a mezery; v SVG se slijí do mezery, která patří předchozímu řádku a posune
+jeho střed o půl mezery doleva. `p:store` SVG proto odsazuje s
+`'suppress-indentation' : QName('http://www.w3.org/2000/svg', 'text')` (respektují Morgana 1.9 i Calabash 3.1,
+2026-12-14). Přímé spuštění Saxonu s `indent="yes"` stylesheetu uvnitř `text` dál odsazuje.
+
+## XSLT: `sum(())` je celé číslo 0
+
+Levé okraje členů jednotky začínají `sum(())`, což je `xs:integer` 0, ne double; mapa deklarovaná jako
+`map(xs:string, xs:double)` ho pak odmítne (XTTE0570, „Cannot convert {"…":0}“), protože hodnoty map se
+nepřevádějí. Pište `sum(…, 0e0)`.
+
+## Rozvržení SVG: odhad šířky textů
+
+XSLT nemá metriky písma. Šířky se odhadují z `char-width` × velikost písma na znak (váženo podle druhu znaku,
+viz `ft:text-width`); s výchozí hodnotou 0,52 vycházejí pro Segoe UI spíš širší (headless Edge, 2026-12-14:
+žádný text nepřetéká, některé rámečky mají volné místo). Jiné písmo potřebuje vlastní `char-width`: po změně
+písma kresbu zkontrolujte v prohlížeči.

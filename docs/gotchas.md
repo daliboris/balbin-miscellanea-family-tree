@@ -65,7 +65,10 @@ special to cmd (`| & < > ^ % " !`) in the XPath literal as `codepoints-to-string
 ## XSpec: inline context and Schematron with global variables
 
 - An inline `x:context` (with `run-as="external"`) gives the stylesheet an element, so a template
-  `match="/"` does not fire; `graph-to-tei.xsl` matches `/ft:graph` instead.
+  `match="/"` does not fire; `graph-to-tei.xsl` matches `/ft:graph` instead, `tei-to-svg.xsl` `/ | tei:TEI`
+  (otherwise the built-in templates run and the result is the boxes without the `svg`).
+- `x:expect/@select` has no context item (XPDY0002): an expected value computed from the result must use
+  `$x:result`, not `.` (`@test` has the result as its context).
 - `tei.sch` has global `sch:let`s reading the document (`/tei:TEI/…`); XSpec evaluates them without a context
   item (XPDY0002) unless the test runs with `run-as="external"`. Schematron tests run with `xspec.bat -s`.
 
@@ -85,3 +88,24 @@ special to cmd (`| & < > ^ % " !`) in the XPath literal as `codepoints-to-string
 - In the `tei/` version of the edition the translator's notes are inline `<note>` in the paragraph (in
   `jinn-tap/` only `<anchor>`); their text contains dashes ("1588–1646"), which split a paragraph into parts when
   dashes are used as separators. Leave notes out when splitting.
+
+## SVG: whitespace between `tspan`s shifts centred lines
+
+`tei-to-svg.xsl` writes the lines of a box as `tspan`s with their own `x` and `text-anchor="middle"`. Indented
+serialization puts newlines and spaces between them; in SVG they collapse into a space that belongs to the
+previous line and moves its centre half a space to the left. `p:store` of the SVG therefore indents with
+`'suppress-indentation' : QName('http://www.w3.org/2000/svg', 'text')` (honoured by Morgana 1.9 and Calabash
+3.1, 2026-12-14). Direct runs of Saxon with `indent="yes"` of the stylesheet still indent inside `text`.
+
+## XSLT: `sum(())` is the integer 0
+
+The left edges of the members of a unit start with `sum(())`, which is `xs:integer` 0, not a double; a map
+declared `map(xs:string, xs:double)` then rejects it (XTTE0570, "Cannot convert {"…":0}"), because map values
+are not converted. Write `sum(…, 0e0)`.
+
+## SVG layout: the estimate of text widths
+
+XSLT has no font metrics. The widths are estimated from `char-width` × font size per character (weighted by kind
+of character, see `ft:text-width`); with the default 0.52 they err on the wide side for Segoe UI (headless Edge,
+2026-12-14: no text overflows, some boxes have spare room). A different font needs its own `char-width`: check
+the drawing in a browser after changing the font.

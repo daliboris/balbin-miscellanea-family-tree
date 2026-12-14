@@ -1,8 +1,8 @@
-<!-- source-version: 2026-12-12T21:50:00 -->
+<!-- source-version: 2026-12-14T13:38:11 -->
 # Návrh: rodokmeny z Visia → TEI → SVG
 
-Stav: dohodnuto s uživatelem 2026-12-12. Etapy 1 a 2 implementovány 2026-12-12 (viz `changes.md`); oddíly níže
-jsou doplněny o to, co zjistily.
+Stav: dohodnuto s uživatelem 2026-12-12. Etapy 1 a 2 implementovány 2026-12-12, etapa 3 (SVG) 2026-12-14 (viz
+`changes.md`); oddíly níže jsou doplněny o to, co zjistily.
 
 ## Pipeline
 
@@ -25,15 +25,15 @@ jsou doplněny o to, co zjistily.
 
 - `src/xproc/family-tree-xpc-lib.xpl` – knihovna, kroky `bft:*`;
 - `src/run/vsdx-to-graph.xpl` (etapa 1), `src/run/vsdx-to-tei.xpl` (etapa 2: VSDX → graf → TEI v jednom běhu),
-  `src/run/tei-to-svg.xpl` (plánováno) – vstupní pipeliny;
-- `src/xslt/` – `vsdx-to-graph.xsl`, `graph-to-tei.xsl`, `tei-to-svg.xsl` (plánováno);
+  `src/run/tei-to-svg.xpl` (etapa 3: TEI → SVG) – vstupní pipeliny;
+- `src/xslt/` – `vsdx-to-graph.xsl`, `graph-to-tei.xsl`, `tei-to-svg.xsl`;
 - `src/schematron/` – kontroly grafu (`graph.sch`) a TEI (`tei.sch`); chyby v souboru `.relations.xml` hlásí
   `vsdx-to-graph.xsl` (neznámé nebo nejednoznačné jméno, nesoulad tvaru a jména);
 - `src/scripts/` – spouštěcí skripty `.ps1` + `.sh`;
 - `src/tests/` – XSpec nad malou ručně vytvořenou kresbou (`data/mini.vsdx.xml`), grafem (`data/mini.graph.xml`)
-  a TEI (`data/mini.tei.xml`).
+  a TEI (`data/mini.tei.xml`, zároveň vstup testů SVG).
 - Výstupy: `../local/family-tree/output/{graph,tei,svg}`; tam i zprávy o nevyřešených vazbách. V `tei/`:
-  `<název>.xml` (TEI) a `<název>.svrl.xml` (jeho zpráva ze Schematronu).
+  `<název>.xml` (TEI) a `<název>.svrl.xml` (jeho zpráva ze Schematronu); v `svg/`: `<název>.svg`.
 
 ## Čtení VSDX (zjištěno v tabulích I–III, 2026-12-12)
 
@@ -196,25 +196,61 @@ Tabule jsou součástí digitální edice spolu s odstavci, které je popisují 
 
 ## SVG
 
-- Rozvržení počítané znovu: pevná výška řádku na úroveň, šířka rámečku odhadnutá z délky textu (v XSLT nejsou
-  metriky písma), manželství jako vodorovná čára mezi partnery, potomci z jejího středu na vodorovnou sběrnici
-  nad dětmi.
-- **Velikost a font nastavuje uživatel pipeline** (rozhodnutí uživatele, 2026-12-12) podle zkušeností
-  s výstupem v aplikaci: volby `tei-to-svg.xpl` (a jejích skriptů) s výchozími hodnotami ve vstupní pipeline,
-  přinejmenším rodina písma, velikost písma a průměrná šířka znaku (jako podíl velikosti písma, základ odhadu
-  šířky rámečku), dále rozestupy (vnitřní okraj, mezery mezi rámečky a mezi úrovněmi). Písmo jde do SVG jako
-  prezentační atributy/CSS, odhad šířky rámečků používá tytéž hodnoty.
-- Stabilní `id` a `class` (vzhled v CSS, sladění s Jinks), `<title>` pro bublinovou nápovědu, `viewBox` pro
-  škálování.
+Implementováno 2026-12-14 v `tei-to-svg.xsl` (krok `bft:tei-to-svg`, který nejdřív zkontroluje TEI pomocí
+`tei.sch`; SVG vznikne i při neúspěšných kontrolách, ty jsou v přehledu).
+
+- **Vstup: jen TEI.** Úroveň rámečku = jeho generace (`listPerson type="generation"`), pořadí v úrovni = pořadí
+  v TEI; nic se nebere ze souřadnic Visia.
+- **Rozvržení (uspořádaný strom jednotek).** *Jednotka* je osoba s manželi, kteří v tabuli nemají rodiče
+  (přiženili se nebo přivdali), v pořadí TEI; dva manželé bez rodičů tvoří jednu jednotku s hlavou v prvním z
+  nich. Jednotky tvoří strom: dětmi jednotky jsou jednotky dětí jejích vazeb potomstva (dítě s více vazbami
+  umístí první z nich). Každý podstrom se rozvrhne relativně k vlastnímu počátku a drží si *obrys* (levý a pravý
+  okraj na každé úrovni); podstromy sourozenců se kladou zleva doprava, každý posunutý co nejméně, aby na každé
+  společné úrovni začínal `box-gap` za předchozími. Jednotka se pak vystředí nad své děti: ve výchozím stavu její
+  hlava (rodič, který má v tabuli rodiče) nad středem mezi prvním a posledním dítětem, takže pokrevní linie
+  zůstává rovná jako v kresbách z Visia (parametr `children-under` = `parent`); s `marriage` se vystředí střed
+  manželské čáry, což každou generaci s manželem posune do strany (vyzkoušeno na Tabuli II: strom široký 1373
+  místo 887 px, ujíždějící doprava). Více kořenů (nepropojené části) se klade vedle sebe stejně.
+- **Známé omezení:** manželé, kteří oba mají v tabuli rodiče, jsou v různých jednotkách; jejich manželství se
+  kreslí jako závorka pod rámečky (od středu spodku ke středu spodku), pokud mezi nimi stojí jiný rámeček.
+  Jednotky drží pohromadě, takže dvojice zapsané v TEI proloženě (A, X, B, Z s A+B a X+Z, obě dvojice bez
+  rodičů) vyjdou jako A, B, X, Z. V Tabulích I–III nenastává ani jedno.
+- **Rámečky:** text `persName`, jeho `lb` zachované jako zalomení řádku a řádky hladově zalomené v mezerách na
+  `box-max-width`; šířka = nejdelší řádek + vnitřní okraj, nejméně `box-min-width`. XSLT nemá metriky písma:
+  šířka textu se odhaduje po znacích z `char-width` (průměrné malé písmeno jako zlomek velikosti písma; úzká
+  písmena, interpunkce a mezery počítají 0,55, velká písmena 1,3, m/w 1,5). Všechny rámečky úrovně mají výšku
+  nejvyššího z nich (nejvíc řádků), řádky jsou svisle vystředěné (`dominant-baseline="central"`).
+- **Čáry:** manželství je vodorovná čára ve středu výšky rámečků mezi sousedními manželi. Potomstvo dvojice vede
+  ze středu jejich manželské čáry, jediného rodiče ze středu jeho spodku, na vodorovnou sběrnici v polovině mezi
+  úrovněmi; ze sběrnice vede čára dolů k hornímu okraji každého dítěte, se šipkou (parametr `arrows`). Jedna
+  sběrnice na dvojici rodičů.
+- **Velikost a písmo nastavuje uživatel pipeline** (rozhodnutí uživatele, 2026-12-12): volby `tei-to-svg.xpl`
+  s výchozími hodnotami ve vstupní pipeline (`font-family`, `font-size`, `char-width`, `line-height`,
+  `padding`, `box-min-width`, `box-max-width`, `box-gap`, `spouse-gap`, `level-gap`, `children-under`), sloučené
+  do mapy parametrů XSLT; ostatní parametry (`margin`, `arrows`) přes volbu `parameters`, výslovné volby mají
+  přednost. Skripty `tei-to-svg.ps1`/`.sh` je mají všechny. Rozměry jsou v jednotkách SVG (px). Stylesheet má
+  tytéž výchozí hodnoty pro XSpec a přímé spouštění. Výchozí písmo: systémová bezpatková sada z Pico CSS, které
+  používá aplikace Jinks (`system-ui, 'Segoe UI', Roboto, …`), 14 px.
+- **Výstup:** `<svg>` s `id` = id kořene TEI, `width`/`height` a `viewBox` (škálovatelné), `font-family`
+  a `font-size` jako prezentační atributy, `<title>` = název tabule, výchozí barvy ve `<style>` (modrá
+  `#4472c4` jako v PDF; skupiny světle podbarvené). Třídy mají předponu `ft-`: `ft-tree`, `ft-person` /
+  `ft-group` (`g` pro každý rámeček s `id` = `xml:id` osoby, `data-generation`, `data-corresp` = odkaz do textu
+  edice, `<title>` = celý text jako bublina, `rect.ft-box`, `text.ft-text` s jedním `tspan` na řádek),
+  `ft-spouse` (`data-mutual`), `ft-family` (`data-active`) s `ft-descent-trunk` a `ft-descent`
+  (`data-passive`). Značka šipky má id `<id tabule>-ft-arrow`, jedinečné i při více tabulích na stránce.
+  Souřadnice jsou zaokrouhlené na jedno desetinné místo.
+- **Výsledky (2026-12-14, výchozí hodnoty):** Tabule I 747 × 1918 px (33 rámečků, 24 úrovní), Tabule II
+  887 × 1076 (29, 12), Tabule III 1929 × 1111 (51, 12); vizuálně porovnáno s PDF: stejné vazby i úrovně, pokrevní
+  linie svislá jako ve Visiu. Morgana 1.9 a Calabash 3.1 dávají shodné SVG (`deep-equal`).
 - V Jinks je SVG **samostatný soubor** (rozhodnutí uživatele, 2026-12-12), ne vložený do stránky; jak se na něj
   odkazuje (např. z TEI tabule) a jak se zobrazí, se vyřeší v etapě 4 po prozkoumání
-  `../balbin-miscellanea-web-app`.
+  `../balbin-miscellanea-web-app`. Id a `data-corresp` slouží k propojení rámečků s textem tam.
 
 ## Etapy
 
 1. Čtení VSDX, graf, zpráva o nevyřešených vazbách, `.relations.xml` (hotovo 2026-12-12).
 2. TEI (vč. Schematronu) (hotovo 2026-12-12).
-3. SVG z TEI, vizuální porovnání s PDF.
+3. SVG z TEI, vizuální porovnání s PDF (hotovo 2026-12-14).
 4. Napojení na Jinks.
 5. Později: dělení textu tvaru, odkazy na rejstřík osob.
 

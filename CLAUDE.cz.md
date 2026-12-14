@@ -1,4 +1,4 @@
-<!-- source-version: 2026-12-12T21:50:00 -->
+<!-- source-version: 2026-12-14T13:38:11 -->
 # CLAUDE.md
 
 Tento soubor poskytuje pokyny pro Claude Code (claude.ai/code) při práci s kódem v tomto repozitáři.
@@ -15,8 +15,8 @@ historica Regni Bohemiae*, z Microsoft Visio (`.vsdx`) do:
 
 **Dohodnutý návrh je v `docs/design.md`** (pipeline, čtení VSDX, soubory `.relations.xml` doplňující vazby, které
 Visio nechává nevyřešené, kódování TEI, rozvržení SVG, etapy, rozhodnutí s daty): před implementací si ho
-přečtěte. Etapy 1 (VSDX → graf) a 2 (graf → TEI) jsou hotové, rámečky jsou propojené s textem edice (oddíl
-„Odkazy do textu edice“); SVG a napojení na Jinks ještě nezačaly.
+přečtěte. Etapy 1 (VSDX → graf), 2 (graf → TEI) a 3 (TEI → SVG) jsou hotové, rámečky jsou propojené s textem
+edice (oddíl „Odkazy do textu edice“); napojení na Jinks (etapa 4) ještě nezačalo.
 
 Tabule jsou součástí digitální edice spolu s odstavci, které je popisují (`miscellanea-decas-ii-liber-i-00-19`,
 s. 11–13, `div.03.00`–`div.03.02`; uživatel, 2026-12-12): rámeček má vlastní `xml:id` tvořené podle schématu
@@ -55,6 +55,8 @@ a dávají shodné výsledky; po změnách ověřte oba. Před psaním nebo spou
 src/scripts/vsdx-to-graph.ps1                                   # všechny tabule, Morgana
 src/scripts/vsdx-to-graph.ps1 -IncludeFilter 'Tabule_II_' -Processor calabash
 src/scripts/vsdx-to-tei.ps1                                     # grafy a TEI všech tabulí
+src/scripts/tei-to-svg.ps1                                      # SVG všech tabulí z TEI
+src/scripts/tei-to-svg.ps1 -FontSize 16 -CharWidth 0.5 -IncludeFilter 'Tabule_II_'
 Morgana src/run/vsdx-to-graph.xpl "-option:parameters=?map{xs:QName('union-distance'):0.4}"
 xmlcalabash src/run/vsdx-to-tei.xpl "include-filter=Tabule_II_"
 ```
@@ -63,11 +65,17 @@ xmlcalabash src/run/vsdx-to-tei.xpl "include-filter=Tabule_II_"
 - Výsledek na standardním výstupu: `ft:summary` s jedním `ft:table` pro každý soubor (počty, varování `ft:issue`,
   neúspěšné kontroly Schematronu; z `vsdx-to-tei.xpl` také `ft:tei` s neúspěšnými kontrolami TEI). Ukládá se:
   `<název>.graph.xml`, `<název>.svrl.xml`; s `debug-path` také `<název>.vsdx.xml` (části načtené z archivu);
-  `vsdx-to-tei.xpl` navíc `<název>.xml` (TEI) a `<název>.svrl.xml` do `tei-directory`.
+  `vsdx-to-tei.xpl` navíc `<název>.xml` (TEI) a `<název>.svrl.xml` do `tei-directory`. `tei-to-svg.xpl` čte
+  TEI z `tei-directory` a ukládá `<název>.svg` do `svg-directory`; jeho přehled má jeden `ft:svg` na tabuli
+  (rozměry, rámečky, úrovně, neúspěšné kontroly TEI).
 - Parametry XSLT (tolerance v palcích) přes mapovou volbu `parameters`: `snap-tolerance` (0.1),
   `row-tolerance` (0.2), `union-distance` (0.6); pro TEI `group-pattern` (`potomstvo`, text `personGrp`),
   `table-id` (odvozené z názvu souboru) a `id-prefix` (`ft`, id propojené tabule); skripty je mají jako
   `-SnapTolerance`, `-GroupPattern` atd. Znak `|` v hodnotě rozbije `Morgana.bat` (viz `docs/gotchas.md`).
+- Rozvržení SVG (`tei-to-svg.xsl`) určují volby `tei-to-svg.xpl` s výchozími hodnotami tamtéž (rozhodnutí
+  uživatele): `font-family`, `font-size` (14), `char-width` (0.52), `line-height`, `padding`, `box-min-width`,
+  `box-max-width`, `box-gap`, `spouse-gap`, `level-gap`, `children-under` (`parent` | `marriage`); `margin`
+  a `arrows` jen přes `parameters`. Skripty: `-FontFamily`, `-FontSize`, …, `-NoArrows`.
 
 ## Testy
 
@@ -75,6 +83,7 @@ XSpec (spouštět ze `src/tests/`, zpráva jde do ignorované složky `src/tests
 
 ```powershell
 cd src/tests; xspec.bat -e vsdx-to-graph.xspec; xspec.bat -e graph-to-tei.xspec; xspec.bat -s -e tei.xspec
+xspec.bat -e tei-to-svg.xspec
 ```
 
 `vsdx-to-graph.xspec` spouští stylesheet nad ručně vytvořenou kresbou `src/tests/data/mini.vsdx.xml` (popsanou
@@ -82,8 +91,12 @@ v jejím komentáři) s `run-as="external"` (stylesheet čte vstup přes globál
 funkce `test:vsdx()` ve `vsdx-to-graph-helper.xsl`, předávané přes `x:variable`. Chyby se testují s
 `catch="yes"`. `graph-to-tei.xspec` běží nad ručně vytvořeným grafem `data/mini.graph.xml`, `tei.xspec` testuje
 Schematron `tei.sch` (`-s`, `run-as="external"` kvůli jeho globálním proměnným) nad `data/mini.tei.xml` a
-vloženými neplatnými rodokmeny, podle id asercí. Skutečné tabule se ověřují spuštěním pipeline: všechny tři musí
-mít nula problémů a nula neúspěšných kontrol; TEI bylo ověřeno i proti `tei_all` (není součástí pipeline).
+vloženými neplatnými rodokmeny, podle id asercí. `tei-to-svg.xspec` kreslí `data/mini.tei.xml` a rodokmeny
+zapsané přímo v testu a ověřuje vlastnosti rozvržení (úrovně, pořadí, mezery, centrování, čáry) přes pomocné
+funkce `test:boxes()`, `test:box()` a `test:near()` v `tei-to-svg-helper.xsl`, ne přesné souřadnice. Skutečné
+tabule se ověřují spuštěním pipeline: všechny tři musí mít nula problémů a nula neúspěšných kontrol; TEI bylo
+ověřeno i proti `tei_all` (není součástí pipeline). SVG tabulí se kontroluje okem proti PDF (např. vykreslené
+headless Edgem: `msedge --headless --screenshot=out.png --window-size=W,H file:///…/název.svg`).
 
 ## Architektura
 
@@ -99,6 +112,9 @@ vstupní pipeliny v `src/run/` jen volají krok:
    `src/schematron/tei.sch` (SVRL na portu `report`).
 4. `bft:vsdx-directory-to-graph` – všechny `.vsdx` ve složce, vazby dohledané podle názvu, uloží výsledky,
    s nepovinnou `tei-directory` i TEI, vrátí přehled. `bft:vsdx-directory-to-tei` ho volá s `tei-directory`.
+5. `bft:tei-to-svg` – validuje TEI pomocí `src/schematron/tei.sch` (SVRL na portu `report`) a spustí
+   `src/xslt/tei-to-svg.xsl`; `bft:tei-directory-to-svg` to udělá pro všechny dokumenty TEI ve složce, uloží
+   `<název>.svg` a vrátí přehled.
 
 `vsdx-to-graph.xsl` (`ft` = `https://www.daliboris.cz/ns/family-tree`) pracuje v globálních proměnných v tomto
 pořadí: `$page`/`$masters` (rozlišené přes rels) → `$persons` (rámečky s textem, geometrie s buňkami zděděnými
@@ -109,6 +125,12 @@ průchodem do šířky `ft:walk`). Pravidla pro třídění spojnic a jejich dů
 `docs/gotchas.md`; slovník grafu je vidět v `src/tests/vsdx-to-graph.xspec`.
 `graph-to-tei.xsl` řadí osoby podle generace a levé hrany, seskupí je do `listPerson type="generation"` a
 manželství a původ převede na `relation`; kódování TEI popisuje `docs/design.md` (oddíl TEI).
+`tei-to-svg.xsl` také pracuje v globálních proměnných: `$items`/`$boxes` (řádky textu zalomené podle odhadnuté
+šířky `ft:text-width`, šířky rámečků) → `$levels`, `$level-heights`, `$level-tops` → `$heads`/`$units` (osoba
+s manželi, kteří se do rodu přiženili nebo přivdali, `ft:head`) → `$child-relation`, `$unit-children`,
+`$roots` → `$layout` (rekurzivní `ft:layout` podstromu každé jednotky s jeho obrysem po úrovních, sourozence
+skládá `ft:place`); šablony pak nakreslí manželství, rodiny (kmen, sběrnici, potomstvo) a rámečky. Rozvržení
+a jeho omezení popisuje `docs/design.md` (oddíl SVG).
 
 ## Konvence (společné se sesterskými repozitáři)
 

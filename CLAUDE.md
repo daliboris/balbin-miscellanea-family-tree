@@ -14,8 +14,8 @@ Balbín, *Miscellanea historica Regni Bohemiae*, from Microsoft Visio (`.vsdx`) 
 
 **The agreed design is in `docs/design.md`** (pipeline, how the VSDX is read, the `.relations.xml` files that
 complete links Visio leaves unresolved, TEI encoding, SVG layout, stages, decisions with dates): read it before
-implementing. Stages 1 (VSDX → graph) and 2 (graph → TEI) are done, the boxes are linked to the edition text
-(section "Links to the edition text"); SVG and the Jinks integration are not started.
+implementing. Stages 1 (VSDX → graph), 2 (graph → TEI) and 3 (TEI → SVG) are done, the boxes are linked to the
+edition text (section "Links to the edition text"); the Jinks integration (stage 4) is not started.
 
 The tables are part of the digital edition together with the paragraphs describing them
 (`miscellanea-decas-ii-liber-i-00-19`, pp. 11–13, `div.03.00`–`div.03.02`; user, 2026-12-12): a box keeps its
@@ -55,6 +55,8 @@ writing or running pipelines, `script-conventions` before writing launch scripts
 src/scripts/vsdx-to-graph.ps1                                   # all tables, Morgana
 src/scripts/vsdx-to-graph.ps1 -IncludeFilter 'Tabule_II_' -Processor calabash
 src/scripts/vsdx-to-tei.ps1                                     # graphs and TEI of all tables
+src/scripts/tei-to-svg.ps1                                      # SVG of all tables from the TEI
+src/scripts/tei-to-svg.ps1 -FontSize 16 -CharWidth 0.5 -IncludeFilter 'Tabule_II_'
 Morgana src/run/vsdx-to-graph.xpl "-option:parameters=?map{xs:QName('union-distance'):0.4}"
 xmlcalabash src/run/vsdx-to-tei.xpl "include-filter=Tabule_II_"
 ```
@@ -63,12 +65,18 @@ xmlcalabash src/run/vsdx-to-tei.xpl "include-filter=Tabule_II_"
 - Result on stdout: `ft:summary` with one `ft:table` per file (counts, `ft:issue` warnings, failed Schematron
   checks; from `vsdx-to-tei.xpl` also `ft:tei` with the failed checks of the TEI). Stored: `<name>.graph.xml`,
   `<name>.svrl.xml`; with `debug-path` also `<name>.vsdx.xml` (the parts read from the archive); by
-  `vsdx-to-tei.xpl` also `<name>.xml` (TEI) and `<name>.svrl.xml` in `tei-directory`.
+  `vsdx-to-tei.xpl` also `<name>.xml` (TEI) and `<name>.svrl.xml` in `tei-directory`. `tei-to-svg.xpl` reads
+  the TEI of `tei-directory` and stores `<name>.svg` in `svg-directory`; its summary has one `ft:svg` per table (size,
+  boxes, levels, failed checks of the TEI).
 - XSLT parameters (tolerances in inches) via the map option `parameters`: `snap-tolerance` (0.1),
   `row-tolerance` (0.2), `union-distance` (0.6); for the TEI `group-pattern` (`potomstvo`, the text of a
   `personGrp`), `table-id` (derived from the file name) and `id-prefix` (`ft`, ids of a linked table); the
   scripts have them as `-SnapTolerance`, `-GroupPattern` etc. A `|` in a value breaks `Morgana.bat` (see
   `docs/gotchas.md`).
+- The SVG layout (`tei-to-svg.xsl`) is set by options of `tei-to-svg.xpl` with the defaults there (user's
+  decision): `font-family`, `font-size` (14), `char-width` (0.52), `line-height`, `padding`, `box-min-width`,
+  `box-max-width`, `box-gap`, `spouse-gap`, `level-gap`, `children-under` (`parent` | `marriage`); `margin` and
+  `arrows` only via `parameters`. Scripts: `-FontFamily`, `-FontSize`, …, `-NoArrows`.
 
 ## Tests
 
@@ -76,6 +84,7 @@ XSpec (run from `src/tests/`, the report goes to the ignored `src/tests/xspec/`)
 
 ```powershell
 cd src/tests; xspec.bat -e vsdx-to-graph.xspec; xspec.bat -e graph-to-tei.xspec; xspec.bat -s -e tei.xspec
+xspec.bat -e tei-to-svg.xspec
 ```
 
 `vsdx-to-graph.xspec` runs the stylesheet on the hand-made drawing `src/tests/data/mini.vsdx.xml` (described in
@@ -83,8 +92,12 @@ its comment) with `run-as="external"` (the stylesheet reads the input through gl
 added by the helper `test:vsdx()` in `vsdx-to-graph-helper.xsl`, passed through `x:variable`. Errors are tested
 with `catch="yes"`. `graph-to-tei.xspec` runs on the hand-made graph `data/mini.graph.xml`, `tei.xspec` tests
 the Schematron `tei.sch` (`-s`, `run-as="external"` because of its global variables) on `data/mini.tei.xml` and
-inline invalid trees, by assertion ids. The real tables are checked by running the pipeline: all three must give
-zero issues and zero failed checks; the TEI was also checked against `tei_all` (not part of the pipeline).
+inline invalid trees, by assertion ids. `tei-to-svg.xspec` draws `data/mini.tei.xml` and inline trees and
+checks properties of the layout (levels, order, gaps, centring, lines) through the helpers `test:boxes()`,
+`test:box()` and `test:near()` in `tei-to-svg-helper.xsl`, not exact coordinates. The real tables are checked by
+running the pipeline: all three must give zero issues and zero failed checks; the TEI was also checked against
+`tei_all` (not part of the pipeline). The SVG of the tables is checked by eye against the PDFs (e.g. rendered by
+headless Edge: `msedge --headless --screenshot=out.png --window-size=W,H file:///…/name.svg`).
 
 ## Architecture
 
@@ -102,6 +115,9 @@ entry pipelines in `src/run/` only call a step:
 4. `bft:vsdx-directory-to-graph` – all `.vsdx` of a folder, relations looked up by name, stores the results,
    with the optional `tei-directory` also the TEI, returns the summary. `bft:vsdx-directory-to-tei` calls it with
    `tei-directory`.
+5. `bft:tei-to-svg` – validates the TEI with `src/schematron/tei.sch` (SVRL on port `report`) and runs
+   `src/xslt/tei-to-svg.xsl`; `bft:tei-directory-to-svg` does it for all TEI documents of a folder, stores
+   `<name>.svg` and returns the summary.
 
 `vsdx-to-graph.xsl` (`ft` = `https://www.daliboris.cz/ns/family-tree`) works in global variables, in this order:
 `$page`/`$masters` (resolved through the rels) → `$persons` (boxes with text, geometry with cells inherited from
@@ -112,6 +128,12 @@ breadth-first walk `ft:walk`). The rules for classifying connectors and their re
 and `docs/gotchas.md`; the graph vocabulary is visible in `src/tests/vsdx-to-graph.xspec`.
 `graph-to-tei.xsl` sorts the persons by generation and left edge, groups them into `listPerson type="generation"`
 and turns unions and descents into `relation`s; the TEI encoding is described in `docs/design.md` (section TEI).
+`tei-to-svg.xsl` also works in global variables: `$items`/`$boxes` (text lines wrapped by the estimated width
+`ft:text-width`, box widths) → `$levels`, `$level-heights`, `$level-tops` → `$heads`/`$units` (a person with the
+spouses married into the family, `ft:head`) → `$child-relation`, `$unit-children`, `$roots` → `$layout`
+(recursive `ft:layout` of each unit's subtree with its outline per level, siblings packed by `ft:place`); the
+templates then draw the marriages, the families (trunk, bus, descents) and the boxes. The layout and its limits
+are described in `docs/design.md` (section SVG).
 
 ## Conventions (shared with the sibling repositories)
 

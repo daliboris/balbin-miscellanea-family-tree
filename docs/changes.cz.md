@@ -1,4 +1,4 @@
-<!-- source-version: 2026-12-12T21:50:00 -->
+<!-- source-version: 2026-12-14T13:38:11 -->
 # Změny
 
 ## 2026-12-12 – Etapa 1: kresby z Visia → graf rodokmenu
@@ -64,3 +64,25 @@
   svou zmínku v textu. Propojeno všech 113 rámečků (108 jmen, 4 odstavce, Barbora z Tabule III v edici chybí);
   nula problémů a neúspěšných kontrol, TEI platné proti `tei_all`, Morgana = Calabash. Opraveny také příklady
   `'Tabule II_'` u `vsdx-to-graph` (názvy souborů teď mají podtržítka).
+
+## 2026-12-14 – Etapa 3: TEI → SVG
+
+- **Požadavek:** pustit se do převodu TEI do SVG (etapa 3 v `docs/design.md`).
+- **Co:**
+  - `src/xslt/tei-to-svg.xsl`: samostatné SVG pro každou tabuli, úrovně = generace, pořadí v úrovni z TEI;
+    rozvržení uspořádaného stromu jednotek (osoba s manželi, kteří se do rodu přiženili nebo přivdali) s obrysy
+    po úrovních; rámečky podle odhadnuté šířky textu, řádky zalomené; manželské čáry, potomstvo přes sběrnici se
+    šipkami; stabilní id (`xml:id` osob), třídy `ft-`, `data-corresp`, bubliny, `viewBox`; parametry pro písmo,
+    rozměry a mezery, `children-under` (`parent` | `marriage`), `margin`, `arrows`;
+  - knihovna: kroky `bft:tei-to-svg` (Schematron `tei.sch` + XSLT, SVRL na portu `report`) a
+    `bft:tei-directory-to-svg` (všechny dokumenty TEI ve složce, uloží `<název>.svg`, přehled `ft:svg` pro
+    každou tabuli);
+  - vstupní pipeline `src/run/tei-to-svg.xpl` (volby rozvržení s výchozími hodnotami, sloučené do
+    `parameters`), spouštěcí skripty `src/scripts/tei-to-svg.ps1` / `.sh`;
+  - testy XSpec `src/tests/tei-to-svg.xspec` (pomocný `tei-to-svg-helper.xsl`) nad `data/mini.tei.xml`
+    a rodokmeny zapsanými přímo v testu.
+- **Proč / výsledek:** SVG pro webovou edici vzniká z TEI (případně ručně opraveného) s rozměry, které může
+  uživatel ladit. Všechny tři tabule nakresleny bez neúspěšných kontrol; ve srovnání s PDF souhlasí vazby
+  i úrovně. Děti jsou ve výchozím stavu vystředěné pod rodičem, který má rodiče: vystředění pod manželskou čáru
+  posouvalo Tabuli II do strany (šířka 1373 místo 887 px), na rozdíl od kreseb z Visia. Morgana 1.9 a Calabash
+  3.1 dávají shodné SVG (`deep-equal`).
